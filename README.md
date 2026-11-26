@@ -6,17 +6,17 @@
 
 **[Try the live demo in your browser](https://mal0ware.github.io/Singularity/)**. The WebGPU build runs on the project site, so there is nothing to install.
 
-## Status
-
-- v1.0.0 shipped in April 2026 with the Metal, Vulkan, and WebGPU real-time backends, the CUDA offline path, the live web demo, and the docs site.
-- v1.1 (video export and related milestones) has not started yet.
-- The Vulkan backend is compile-validated in CI and has been runtime-smoked on Windows (RTX 3080, offscreen single-frame `--capture` renders, Schwarzschild and Kerr). Interactive validation and the Metal-equivalence perceptual-hash check are still pending.
-
 Singularity is a real-time, physically accurate black-hole renderer. For each pixel of each frame it integrates a null geodesic backwards through curved spacetime: a photon launched from the camera is traced through the Schwarzschild or Kerr metric until it falls through the event horizon, intersects the accretion disc, or escapes to the celestial sphere. The compute kernel solves the full geodesic equation, with no precomputed lensing tables or screen-space approximations.
 
 Four GPU backends share a single C++ physics core: Metal on macOS, Vulkan on Windows and Linux, WebGPU in the browser, CUDA for offline supersampled stills.
 
 ![Kerr black hole at a/M = 0.94 rendered offline by the CUDA backend at 4K, 256 samples per pixel via Halton(2,3) subpixel jitter, downsampled to 1024-wide. Asymmetric photon ring from frame dragging; Doppler-bright on the approaching side; gravitationally redshifted on the receding side.](docs/images/phase8_cuda.png)
+
+## Status
+
+- v1.0.0 shipped in April 2026 with the Metal, Vulkan, and WebGPU real-time backends, the CUDA offline path, the live web demo, and the docs site.
+- v1.1 (video export and related milestones) is in progress. The CUDA command-line renderer can already encode an MP4 through ffmpeg.
+- The Vulkan backend is compile-validated in CI and has been runtime-smoked on Windows (RTX 3080, offscreen single-frame `--capture` renders, Schwarzschild and Kerr). Interactive validation and the Metal-equivalence perceptual-hash check are still pending.
 
 ## Features
 
@@ -34,7 +34,7 @@ Four GPU backends share a single C++ physics core: Metal on macOS, Vulkan on Win
 | Backend | Status | Platform | Notes |
 |---|---|---|---|
 | Metal | Live | macOS (Apple Silicon) | Native compute and cinematic pipeline; ad-hoc signed `.app`. |
-| Vulkan | Code-complete | Windows, Linux | Vulkan-Hpp; CI-built `.msi` artefact via CPack/WiX. |
+| Vulkan | Smoke-tested | Windows, Linux | Vulkan-Hpp; CI-built `.msi` artefact via CPack/WiX. |
 | WebGPU | Live | Browser (Chrome 113+, Safari 17.4+, Edge 113+) | Emscripten + Dawn (`emdawnwebgpu` port); ~80 KB wasm + WGSL bundle. |
 | CUDA | Live | NVIDIA GPUs (sm_80+) | Offline-only; 4K Kerr at 256 SPP renders in about 2:42 on Ampere. |
 
@@ -46,20 +46,21 @@ The WebGPU backend is embedded as a live demo on the [project site](https://mal0
 git clone --recurse-submodules https://github.com/mal0ware/Singularity.git
 cd Singularity
 
-# CMake auto-selects the platform-native backend.
+# CMake selects Metal on macOS and Vulkan on Windows.
 #   macOS   -> Metal   (requires Xcode for the metal shader compiler)
 #   Windows -> Vulkan  (requires the LunarG SDK for dxc)
-#   Linux   -> Vulkan  (libvulkan-dev + dxc, or the vendored headers)
+#   Linux   -> add -DSINGULARITY_BACKEND_VULKAN=ON (libvulkan-dev + dxc, or the
+#              vendored headers); without it only the tests and the CLI build
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 
 # Run.
 open build/app/singularity.app               # macOS
 .\build\app\Release\singularity.exe          # Windows
-./build/app/singularity                      # Linux
+./build/app/singularity                      # Linux, with the Vulkan flag above
 ```
 
-Pre-built installers ship on the [Releases](https://github.com/mal0ware/Singularity/releases) page. Per-platform setup notes (Xcode + `codesign` + notarization on macOS; LunarG SDK + WiX + the SmartScreen workaround on Windows) live in [`docs/NEXT_STEPS_MAC.md`](docs/NEXT_STEPS_MAC.md) and [`docs/NEXT_STEPS_WINDOWS.md`](docs/NEXT_STEPS_WINDOWS.md).
+Full build instructions for every platform are in [`BUILDING.md`](BUILDING.md). Pre-built installers ship on the [Releases](https://github.com/mal0ware/Singularity/releases) page. Per-platform setup notes (Xcode + `codesign` + notarization on macOS; LunarG SDK + WiX + the SmartScreen workaround on Windows) live in [`docs/NEXT_STEPS_MAC.md`](docs/NEXT_STEPS_MAC.md) and [`docs/NEXT_STEPS_WINDOWS.md`](docs/NEXT_STEPS_WINDOWS.md).
 
 ## Technology stack
 
@@ -76,7 +77,7 @@ Pre-built installers ship on the [Releases](https://github.com/mal0ware/Singular
 | Web bundling | Emscripten + `--use-port=emdawnwebgpu` | Dawn standards-track WebGPU surface; preloads WGSL via `--preload-file`. |
 | Docs site | Jekyll on GitHub Pages | Hand-rolled layout, KaTeX from CDN. |
 
-The main design decision is that the physics lives in `shared_shader/` as a set of header-only C++ files: Schwarzschild and Kerr metric tensors, Christoffel symbols, the Hamiltonian formulation in canonical momenta, the integrators, the Novikov-Thorne disc model, and the Doppler and redshift factors. These headers compile unchanged into MSL, HLSL, and CUDA C++. WGSL has no preprocessor, so the WGSL kernels are hand-translated from the same algorithms (the cheatsheet is in [`docs/PHASE7_WEBGPU.md`](docs/PHASE7_WEBGPU.md)). Every backend works from the same physics, so a bug fix in one place fixes it everywhere, and CI's backend-equivalence test checks that rendered output agrees across backends within a perceptual-hash tolerance.
+The main design decision is that the physics lives in `shared_shader/` as a set of header-only C++ files: Schwarzschild and Kerr metric tensors, Christoffel symbols, the Hamiltonian formulation in canonical momenta, the integrators, the Novikov-Thorne disc model, and the Doppler and redshift factors. These headers compile unchanged into MSL, HLSL, and CUDA C++. WGSL has no preprocessor, so the WGSL kernels are hand-translated from the same algorithms (the cheatsheet is in [`docs/PHASE7_WEBGPU.md`](docs/PHASE7_WEBGPU.md)). Every backend works from the same physics, so a bug fix in one place fixes it everywhere, and an equivalence test compares the CPU reference render with the GPU render by perceptual hash. Today that covers CPU against Metal, and CUDA against a stored Vulkan image; a strict Metal against Vulkan check is on the roadmap.
 
 ## Physics
 
@@ -84,7 +85,7 @@ The renderer integrates the geodesic equation in two regimes.
 
 **Schwarzschild (`a = 0`)** is the spherically symmetric solution to the vacuum Einstein equations for a non-rotating mass `M`. The implementation uses the standard `(t, r, θ, φ)` coordinate Christoffels with a 4th-order Runge-Kutta integrator stepping in affine parameter.
 
-**Kerr (`a > 0`)** is the rotating black hole solution. It is integrated in the Hamiltonian formulation with conserved-quantity coordinates `(E, L_z, Q)` rather than raw Christoffels. This formulation is numerically better-conditioned at high spin and avoids singularities in the Boyer-Lindquist `Δ → 0` limit.
+**Kerr (`a > 0`)** is the rotating black hole solution. It is integrated in the Hamiltonian formulation, in the canonical momenta `(p_r, p_θ)` with `E` and `L_z` conserved, rather than with raw Christoffels. This formulation is numerically better-conditioned at high spin and avoids singularities in the Boyer-Lindquist `Δ → 0` limit.
 
 The accretion disc uses the Novikov-Thorne thin-disc temperature profile `T(r) ∝ r^(-3/4)`, mapped to spectral radiance via Wien's displacement and a Tanner-Helland blackbody-to-sRGB color table. Disc emission is multiplied by `g⁴` (Doppler beaming) and `√((1 - r_s/r_obs) / (1 - r_s/r_emit))` (gravitational redshift) when those toggles are on.
 
@@ -141,7 +142,7 @@ v1.1 (in progress):
 - Video export from the desktop apps (AVFoundation on macOS, Media Foundation on Windows).
 - Strict Metal vs. Vulkan perceptual-hash equivalence test (currently CPU vs. GPU only).
 - Apple Developer Program enrollment and Mac notarization.
-- Windows runtime smoke on a real Vulkan GPU.
+- Interactive validation of the Vulkan backend on Windows.
 
 v1.2+ backlog:
 
