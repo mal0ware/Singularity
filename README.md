@@ -108,7 +108,7 @@ ctest -C Release -L physics-gate --output-on-failure
 | Check | Theory | Measured | Tolerance |
 |---|---|---|---|
 | Shadow edge b_c, bisection on capture vs escape from r = 500 M | 3√3 M = 5.196152 M | 5.196154 M (rel 2.3e-7) at base step 0.05 M and at the production 0.12 M | 1% |
-| Periapsis of the last escaping ray | 3 M | 3.0021 M (0.05), 3.0035 M (0.12) | 0.03 M |
+| Periapsis of the last escaping ray | 3 M | 3.0021 M (0.05), 3.0035 M (0.12) | 0.01 M |
 | Photon at 3 M (1 ± 1e-4): angle where \|δr\| reaches 1% | acosh(100) = 5.2983 rad (δr ∝ cosh φ) | 5.2974 (outside), 5.3086 (inside) | 2% |
 | Deflection, b = 50 / 100 / 200 M | 4M/b + (15π/4)(M/b)² = 0.084712 / 0.041178 / 0.020295 | 0.085131 / 0.041243 / 0.020314 | 1% |
 | Kerr a = 0.5, equatorial b_c prograde / retrograde | 4.09627 / 6.13816 M (Bardeen) | 4.09627 / 6.13816 M | 1% |
@@ -121,9 +121,10 @@ ctest -C Release -L physics-gate --output-on-failure
 
 The test found no bug in the integrator. The shadow edge, the photon sphere and its instability rate, the Kerr photon orbits and the weak-field bending all agree with theory, most of them far inside 1%. It did turn up three limits worth knowing:
 
-- Rays that pass within about 10° of the coordinate pole lose accuracy at the production step. For planes tilted 60-80°, L² drifts up to 4.8e-4 and the null residual up to 1.2e-3 near r = 3 M. The Kerr kernel shrinks its step near the pole and the Schwarzschild kernel does not, so the test holds this case to a looser regression bound (2e-3 and 5e-3) until the Schwarzschild kernel gets the same treatment.
+- Rays that pass within about 10° of the coordinate pole lose accuracy at the production step. For planes tilted 60-80°, L² drifts up to 4.8e-4 and the null residual up to 1.2e-3 near r = 3 M. The Kerr kernel shrinks its step near the pole and the Schwarzschild kernel does not, so the test holds this case to a looser regression bound (1e-3 on L² and 2e-3 on the null residual) until the Schwarzschild kernel gets the same treatment.
 - Far from the hole, float32 runs out of resolution. Followed out to 3×10⁵ M, a b = 1000 M ray loses about two thirds of its bending, because each step's change in φ falls below the float resolution of φ. The web demo stops rays at 200 M, so the test uses b ≤ 200 M. A fixed 0.01 M step at r = 500 M also bleeds L² by about 3e-3 through rounding of r; the adaptive step avoids that.
 - In a Debug build the tangential photon at exactly 3 M never leaves, because the radial force cancels to exactly zero in strict float. The instability is checked with the ±1e-4 starts instead.
+- The web demo does not run this header. `render/webgpu/shaders/geodesic_kernel.wgsl` is a hand port of it, and the gate cannot see that file. As a first step, `tests/golden/wgsl_parity_rays.json` pins the C++ output of six rays (four Schwarzschild at the production adaptive step, two Kerr) after a fixed number of steps, and the gate checks the C++ kernel still matches it (worst deviation 4e-9 in Release, 6e-6 in Debug). A web test that runs the same rays through the WGSL functions and compares against the file is still to be written.
 
 The full reference is in [`docs/PHYSICS.md`](docs/PHYSICS.md). Methods, sources, and per-section citations to MTW, Carroll, Thorne, and the James/Tunzelmann/Franklin/Thorne 2015 *Interstellar* VFX paper appear inline.
 

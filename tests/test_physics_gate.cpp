@@ -13,7 +13,7 @@
 //   1. Shadow edge. The critical impact parameter b_c, found by bisection on
 //      capture versus escape for photons sent in from r = 500 M, must match
 //      3 sqrt(3) M within 1 %. The periapsis of the last escaping ray must
-//      sit on the photon sphere at 3 M.
+//      sit on the photon sphere at 3 M (within 0.01 M).
 //   2. Photon sphere. A photon launched tangentially at r = 3 M with
 //      b = 3 sqrt(3) M must stay within 1 % of 3 M for three orbits. Started at
 //      3 M (1 +/- 1e-4) it must drift off as cosh(phi), the linearised
@@ -40,6 +40,10 @@
 
 #include <cmath>
 #include <cstdio>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
 
 #include "kerr_hamilton.h"
 #include "physics/kerr.hpp"
@@ -256,7 +260,7 @@ TEST_CASE("gate: Schwarzschild b_c = 3 sqrt(3) M within 1 % (bisection)", "[gate
                     h_base, br.b_c, bc_theory, rel, br.iterations, br.r_min_escape);
         CHECK(rel < 0.01);
         // The ray that just escapes winds around the photon sphere.
-        CHECK(std::fabs(br.r_min_escape - 3.0f) < 0.03f);
+        CHECK(std::fabs(br.r_min_escape - 3.0f) < 0.01f);
     }
 }
 
@@ -453,7 +457,8 @@ TEST_CASE("gate: null constraint and E, L hold across a fan of rays", "[gate][co
     //    Schwarzschild RK4 step too coarse: L^2 drifts ~5e-4 and the null
     //    residual ~1e-3 near r = 3 M. The Kerr kernel damps its step near
     //    the pole for this reason; the Schwarzschild kernel does not. That
-    //    case gets a looser regression bound here, not the 1e-4 gate.
+    //    case gets a looser regression bound here (1e-3 on L^2, 2e-3 on
+    //    the null residual), not the 1e-4 gate.
     const int n_rays = 2000;
 
     FanDrift fine_all, fine_unused;
@@ -476,8 +481,8 @@ TEST_CASE("gate: null constraint and E, L hold across a fan of rays", "[gate][co
     CHECK(prod_shallow.n < 1e-4f);
     // Regression bound for the near-pole case described above.
     CHECK(prod_steep.e < 1e-4f);
-    CHECK(prod_steep.l < 2e-3f);
-    CHECK(prod_steep.n < 5e-3f);
+    CHECK(prod_steep.l < 1e-3f);
+    CHECK(prod_steep.n < 2e-3f);
 }
 
 TEST_CASE("gate: timelike constraint holds over 10^6 steps of a precessing orbit",
@@ -558,3 +563,191 @@ TEST_CASE("gate: Kerr equatorial critical b and photon-orbit radii", "[gate][ker
     }
 }
 
+
+// ===========================================================================
+// 6. Golden rays for the hand-ported WGSL kernel
+// ===========================================================================
+//
+// render/webgpu/shaders/geodesic_kernel.wgsl is a hand translation of the
+// header this gate tests, so the gate cannot see it. These rays pin the
+// output of the C++ kernel after a fixed number of steps (no termination
+// logic involved) in tests/golden/wgsl_parity_rays.json, for a future web
+// test to run through the WGSL functions and compare. Here the C++ kernel
+// is checked against the same file so the goldens cannot go stale.
+//
+// Regenerate after an intended physics change with
+//     singularity_physics_gate "[.write-golden]"
+
+namespace {
+
+struct GoldenRay {
+    std::string name;
+    std::string kernel;  // "schwarzschild" (rk4_step + adaptive_h) or "kerr" (kerr_ham_rk4_step)
+    float a;             // spin, kerr only
+    float L_z;           // kerr only, E = 1, Q = 0
+    float h_base;
+    int steps;
+    float init[8];  // schwarzschild: t r theta phi ut ur utheta uphi; kerr: t r theta phi p_r p_theta 0 0
+    float out[8];
+};
+
+std::vector<GoldenRay> golden_inputs() {
+    std::vector<GoldenRay> rays;
+    const float bc = float(3.0 * std::sqrt(3.0));
+    struct SIn {
+        const char* name;
+        float r0, b, tilt_deg, h;
+        int steps;
+    };
+    const SIn sch[] = {
+        {"schw_escape_b2bc_equatorial", 50.0f, 2.0f * bc, 0.0f, 0.12f, 400},
+        {"schw_near_critical_b1.05bc_tilt30", 50.0f, 1.05f * bc, 30.0f, 0.12f, 400},
+        {"schw_capture_b0.8bc_tilt60", 50.0f, 0.8f * bc, 60.0f, 0.12f, 120},
+        {"schw_b20M_equatorial_h0.5", 50.0f, 20.0f, 0.0f, 0.5f, 200},
+    };
+    for (const SIn& in : sch) {
+        GoldenRay g{};
+        g.name = in.name;
+        g.kernel = "schwarzschild";
+        g.h_base = in.h;
+        g.steps = in.steps;
+        State s = incoming_photon(in.r0, in.b);
+        const float w = s.uphi;
+        const float incl = in.tilt_deg * kPi / 180.0f;
+        s.uphi = w * std::cos(incl);
+        s.utheta = w * std::sin(incl);
+        const float v[8] = {s.t, s.r, s.theta, s.phi, s.ut, s.ur, s.utheta, s.uphi};
+        for (int i = 0; i < 8; ++i)
+            g.init[i] = v[i];
+        rays.push_back(g);
+    }
+    struct KIn {
+        const char* name;
+        float a, b, h;
+        int steps;
+    };
+    const KIn kerr[] = {
+        {"kerr_a0.9_prograde_b3", 0.9f, 3.0f, 0.05f, 600},
+        {"kerr_a0.9_retrograde_b-7.5", 0.9f, -7.5f, 0.05f, 600},
+    };
+    for (const KIn& in : kerr) {
+        GoldenRay g{};
+        g.name = in.name;
+        g.kernel = "kerr";
+        g.a = in.a;
+        g.L_z = in.b;
+        g.h_base = in.h;
+        g.steps = in.steps;
+        const KerrConserved c = kerr_consts(in.a, in.b);
+        const float r0 = 20.0f;
+        const float th = 0.5f * kPi;
+        const float rest = kerr_ham_two_H(r0, th, 0.0f, 0.0f, c);
+        const float Delta = r0 * r0 - 2.0f * kM * r0 + in.a * in.a;
+        const float v[8] = {0.0f, r0, th, 0.0f, -std::sqrt(-rest * r0 * r0 / Delta), 0.0f, 0.0f, 0.0f};
+        for (int i = 0; i < 8; ++i)
+            g.init[i] = v[i];
+        rays.push_back(g);
+    }
+    return rays;
+}
+
+void run_golden(GoldenRay& g) {
+    if (g.kernel == "schwarzschild") {
+        State s{g.init[0], g.init[1], g.init[2], g.init[3], g.init[4], g.init[5], g.init[6], g.init[7]};
+        for (int i = 0; i < g.steps; ++i)
+            s = rk4_step(s, adaptive_h(g.h_base, s.r, kM), kRs);
+        const float v[8] = {s.t, s.r, s.theta, s.phi, s.ut, s.ur, s.utheta, s.uphi};
+        for (int i = 0; i < 8; ++i)
+            g.out[i] = v[i];
+    } else {
+        const KerrConserved c = kerr_consts(g.a, g.L_z);
+        KerrHamState s{g.init[0], g.init[1], g.init[2], g.init[3], g.init[4], g.init[5]};
+        for (int i = 0; i < g.steps; ++i)
+            s = kerr_ham_rk4_step(s, g.h_base, c);
+        const float v[8] = {s.t, s.r, s.theta, s.phi, s.p_r, s.p_theta, 0.0f, 0.0f};
+        for (int i = 0; i < 8; ++i)
+            g.out[i] = v[i];
+    }
+}
+
+const char* kGoldenPath = SINGULARITY_GOLDEN_DIR "/wgsl_parity_rays.json";
+
+// Minimal reader for the file written below: pulls the numbers after
+// "out": [ for each ray, in order.
+std::vector<std::vector<double>> read_golden_outputs(const std::string& text) {
+    std::vector<std::vector<double>> outs;
+    size_t pos = 0;
+    while ((pos = text.find("\"out\": [", pos)) != std::string::npos) {
+        pos += 8;
+        const size_t end = text.find(']', pos);
+        std::stringstream ss(text.substr(pos, end - pos));
+        std::vector<double> v;
+        std::string tok;
+        while (std::getline(ss, tok, ','))
+            v.push_back(std::stod(tok));
+        outs.push_back(v);
+        pos = end;
+    }
+    return outs;
+}
+
+}  // namespace
+
+TEST_CASE("write WGSL parity goldens", "[.write-golden]") {
+    std::vector<GoldenRay> rays = golden_inputs();
+    std::ofstream f(kGoldenPath, std::ios::binary);
+    REQUIRE(f.good());
+    f << "{\n  \"about\": \"Reference outputs of the C++ geodesic kernels after a fixed number of "
+         "steps, for checking the hand-ported WGSL kernel. Units M = 1. schwarzschild: state is "
+         "[t, r, theta, phi, u^t, u^r, u^theta, u^phi], step h = adaptive_h(h_base, r, M) then "
+         "rk4_step with rs = 2. kerr: state is [t, r, theta, phi, p_r, p_theta, 0, 0] with E = 1, "
+         "Q = 0, M = 1, fixed step h_base through kerr_ham_rk4_step. Compare with a relative "
+         "tolerance of about 1e-4. Generated by tests/test_physics_gate.cpp.\",\n"
+         "  \"rays\": [\n";
+    char buf[64];
+    for (size_t k = 0; k < rays.size(); ++k) {
+        GoldenRay& g = rays[k];
+        run_golden(g);
+        f << "    {\"name\": \"" << g.name << "\", \"kernel\": \"" << g.kernel << "\", ";
+        std::snprintf(buf, sizeof buf, "%.9g", g.a);
+        f << "\"a\": " << buf << ", ";
+        std::snprintf(buf, sizeof buf, "%.9g", g.L_z);
+        f << "\"L_z\": " << buf << ", ";
+        std::snprintf(buf, sizeof buf, "%.9g", g.h_base);
+        f << "\"h_base\": " << buf << ", \"steps\": " << g.steps << ",\n";
+        for (int pass = 0; pass < 2; ++pass) {
+            f << (pass == 0 ? "     \"init\": [" : "     \"out\": [");
+            for (int i = 0; i < 8; ++i) {
+                std::snprintf(buf, sizeof buf, "%.9g", pass == 0 ? g.init[i] : g.out[i]);
+                f << buf << (i < 7 ? ", " : "");
+            }
+            f << (pass == 0 ? "],\n" : "]}");
+        }
+        f << (k + 1 < rays.size() ? ",\n" : "\n");
+    }
+    f << "  ]\n}\n";
+}
+
+TEST_CASE("gate: C++ kernel still matches the WGSL parity goldens", "[gate][parity]") {
+    std::ifstream f(kGoldenPath, std::ios::binary);
+    REQUIRE(f.good());
+    std::stringstream ss;
+    ss << f.rdbuf();
+    const auto outs = read_golden_outputs(ss.str());
+    std::vector<GoldenRay> rays = golden_inputs();
+    REQUIRE(outs.size() == rays.size());
+    double worst = 0.0;
+    for (size_t k = 0; k < rays.size(); ++k) {
+        run_golden(rays[k]);
+        REQUIRE(outs[k].size() == 8);
+        for (int i = 0; i < 8; ++i) {
+            const double ref = outs[k][i];
+            const double rel = std::fabs(rays[k].out[i] - ref) / std::fmax(1.0, std::fabs(ref));
+            worst = std::fmax(worst, rel);
+            INFO(rays[k].name << " component " << i << ": " << rays[k].out[i] << " vs " << ref);
+            CHECK(rel < 1e-4);
+        }
+    }
+    std::printf("[gate] WGSL parity goldens: %zu rays, worst C++ deviation from file %.2e\n",
+                rays.size(), worst);
+}

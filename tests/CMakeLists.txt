@@ -46,5 +46,7 @@ set_tests_properties(singularity_tests PROPERTIES LABELS "unit")
 # conservation). CPU only. Run it alone with `ctest -L physics-gate`.
 add_executable(singularity_physics_gate test_physics_gate.cpp)
 target_link_libraries(singularity_physics_gate PRIVATE singularity::core singularity_catch2)
+target_compile_definitions(singularity_physics_gate PRIVATE
+    SINGULARITY_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden")
 add_test(NAME physics_gate COMMAND singularity_physics_gate)
 set_tests_properties(physics_gate PROPERTIES LABELS "physics-gate" TIMEOUT 600)
