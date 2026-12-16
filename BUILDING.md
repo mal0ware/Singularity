@@ -97,6 +97,9 @@ cmake --build build
 # C++ Catch2 tests (physics, integrators, disc, scene config, …)
 (cd build && ctest --output-on-failure)
 
+# Physics gate only (CPU, about a second): integrator vs known Schwarzschild/Kerr results
+(cd build && ctest -L physics-gate --output-on-failure)
+
 # Python verification harness (SymPy / SciPy / Planck-CIE cross-checks)
 python3 -m venv verification/.venv
 source verification/.venv/bin/activate

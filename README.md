@@ -97,6 +97,34 @@ The verification harness in `verification/` enforces the physics:
 - Kerr ISCO radii (prograde and retrograde) match closed-form expressions to 0.1% for `a/M ∈ {0, 0.5, 0.94, 0.998}`.
 - For a Schwarzschild photon, energy `E`, angular momentum `L`, and the null condition each drift by less than `3×10⁻⁴` (relative) over 10,000 float32 RK4 steps. The `10⁻⁶` target in `docs/PHYSICS.md` assumes double precision.
 
+### Physics gate (measured 2026-12-16)
+
+`tests/test_physics_gate.cpp` checks the float32 integrator the renderers share (`shared_shader/geodesic_math.h` and `kerr_hamilton.h`) against known results. It runs on the CPU only, has its own ctest label, and takes about 0.5 s in Release (2.2 s in Debug) with MSVC 19.44:
+
+```sh
+ctest -C Release -L physics-gate --output-on-failure
+```
+
+| Check | Theory | Measured | Tolerance |
+|---|---|---|---|
+| Shadow edge b_c, bisection on capture vs escape from r = 500 M | 3√3 M = 5.196152 M | 5.196154 M (rel 2.3e-7) at base step 0.05 M and at the production 0.12 M | 1% |
+| Periapsis of the last escaping ray | 3 M | 3.0021 M (0.05), 3.0035 M (0.12) | 0.03 M |
+| Photon at 3 M (1 ± 1e-4): angle where \|δr\| reaches 1% | acosh(100) = 5.2983 rad (δr ∝ cosh φ) | 5.2974 (outside), 5.3086 (inside) | 2% |
+| Deflection, b = 50 / 100 / 200 M | 4M/b + (15π/4)(M/b)² = 0.084712 / 0.041178 / 0.020295 | 0.085131 / 0.041243 / 0.020314 | 1% |
+| Kerr a = 0.5, equatorial b_c prograde / retrograde | 4.09627 / 6.13816 M (Bardeen) | 4.09627 / 6.13816 M | 1% |
+| Kerr a = 0.9, same | 2.84442 / 6.83232 M | 2.84442 / 6.83233 M | 1% |
+| Kerr photon-orbit radius (periapsis of last escaping ray), a = 0.5 | 2.3473 / 3.5321 M | 2.3498 / 3.5367 M | 1% |
+| Kerr photon-orbit radius, a = 0.9 | 1.5579 / 3.9103 M | 1.5583 / 3.9158 M | 1% |
+| Conservation, 2000-ray fan at base 0.05, planes tilted 0-80°, r ≥ 3 M | 0 | E 4.2e-6, L² 1.9e-5, g(u,u)/E² 3.4e-5 | 1e-4 |
+| Same fan at the production step, tilt ≤ 60° | 0 | E 2.4e-6, L² 1.1e-5, g(u,u)/E² 2.5e-5 | 1e-4 |
+| Timelike orbit r = 10-20 M, 10⁶ steps at h = 0.1 M | 0 | E 3.1e-5, L 8.0e-5, g(u,u)+1 5.7e-5 | 1e-4 |
+
+The test found no bug in the integrator. The shadow edge, the photon sphere and its instability rate, the Kerr photon orbits and the weak-field bending all agree with theory, most of them far inside 1%. It did turn up three limits worth knowing:
+
+- Rays that pass within about 10° of the coordinate pole lose accuracy at the production step. For planes tilted 60-80°, L² drifts up to 4.8e-4 and the null residual up to 1.2e-3 near r = 3 M. The Kerr kernel shrinks its step near the pole and the Schwarzschild kernel does not, so the test holds this case to a looser regression bound (2e-3 and 5e-3) until the Schwarzschild kernel gets the same treatment.
+- Far from the hole, float32 runs out of resolution. Followed out to 3×10⁵ M, a b = 1000 M ray loses about two thirds of its bending, because each step's change in φ falls below the float resolution of φ. The web demo stops rays at 200 M, so the test uses b ≤ 200 M. A fixed 0.01 M step at r = 500 M also bleeds L² by about 3e-3 through rounding of r; the adaptive step avoids that.
+- In a Debug build the tangential photon at exactly 3 M never leaves, because the radial force cancels to exactly zero in strict float. The instability is checked with the ±1e-4 starts instead.
+
 The full reference is in [`docs/PHYSICS.md`](docs/PHYSICS.md). Methods, sources, and per-section citations to MTW, Carroll, Thorne, and the James/Tunzelmann/Franklin/Thorne 2015 *Interstellar* VFX paper appear inline.
 
 ## CLI
