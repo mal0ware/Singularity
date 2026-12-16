@@ -18,30 +18,33 @@ set(TEST_SOURCES
     test_scene_config.cpp
 )
 
-add_executable(singularity_tests
-    ${TEST_SOURCES}
+# Catch2's amalgamated source is compiled once into a static library and
+# shared by both test executables below.
+add_library(singularity_catch2 STATIC
     ${CMAKE_SOURCE_DIR}/third_party/catch2/catch_amalgamated.cpp
 )
-
-target_link_libraries(singularity_tests PRIVATE singularity::core)
-
-target_include_directories(singularity_tests PRIVATE
+target_include_directories(singularity_catch2 PUBLIC
     ${CMAKE_SOURCE_DIR}/third_party/catch2
 )
-
 # Catch2's own amalgamated source trips a few of our strict warnings; we
-# don't want to police upstream's style, so silence them for that TU only.
+# don't want to police upstream's style, so silence them for that target.
 if(NOT MSVC)
-    set_source_files_properties(
-        ${CMAKE_SOURCE_DIR}/third_party/catch2/catch_amalgamated.cpp
-        PROPERTIES COMPILE_FLAGS "-w"
-    )
+    target_compile_options(singularity_catch2 PRIVATE -w)
 else()
-    set_source_files_properties(
-        ${CMAKE_SOURCE_DIR}/third_party/catch2/catch_amalgamated.cpp
-        PROPERTIES COMPILE_FLAGS "/w"
-    )
+    target_compile_options(singularity_catch2 PRIVATE /w)
 endif()
+
+add_executable(singularity_tests ${TEST_SOURCES})
+target_link_libraries(singularity_tests PRIVATE singularity::core singularity_catch2)
 
 include(CTest)
 add_test(NAME singularity_tests COMMAND singularity_tests)
+set_tests_properties(singularity_tests PROPERTIES LABELS "unit")
+
+# Physics gate: checks the shared integrator against known Schwarzschild and
+# Kerr results (shadow b_c, photon sphere, weak-field deflection,
+# conservation). CPU only. Run it alone with `ctest -L physics-gate`.
+add_executable(singularity_physics_gate test_physics_gate.cpp)
+target_link_libraries(singularity_physics_gate PRIVATE singularity::core singularity_catch2)
+add_test(NAME physics_gate COMMAND singularity_physics_gate)
+set_tests_properties(physics_gate PROPERTIES LABELS "physics-gate" TIMEOUT 600)
