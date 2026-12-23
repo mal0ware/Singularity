@@ -19,7 +19,7 @@ that wires WebGPU to a `<canvas>`.
 - Compute shaders. The geodesic integrator is a compute kernel; WebGL 2
   has no compute stage. Doable with fragment-shader trickery (render-to-
   texture as a compute surrogate) but painful, and we don't need to when
-  every modern browser (Chrome 113+, Safari 17.4+, Edge 113+) ships WebGPU
+  every modern browser (Chrome 113+, Safari 26+, Edge 113+) ships WebGPU
   by default today.
 - The binding model (bind groups ≈ descriptor sets, bind-group layouts ≈
   descriptor-set layouts) maps 1:1 to what we already have in Vulkan.
@@ -183,7 +183,7 @@ Do them in this order — each step compiles before starting the next:
 
 ## Validation (once it runs)
 
-- Browser: Chrome 113+ or Safari 17.4+ with `chrome://flags/#enable-unsafe-webgpu`
+- Browser: Chrome 113+ or Safari 26+ with `chrome://flags/#enable-unsafe-webgpu`
   set (or nothing — WebGPU is on by default on recent builds).
 - Expect: same Schwarzschild render as the native app, at ~half the
   framerate due to WASM + WebGPU driver overhead. M2 Mac Chrome: ~30 FPS

@@ -9,7 +9,6 @@
 | CMake | 3.27 | Required for `find_package(Vulkan)` behavior + Metal language support |
 | C++ compiler | Apple Clang 15 / MSVC 19.39 (VS 2022 17.9) | C++20 support |
 | Python | 3.11 | Verification harness only |
-| Node.js | 20 | Web docs site only |
 
 ---
 
@@ -63,10 +62,9 @@ Requires Emscripten. See [the docs site section](#web-docs-site--wasm-demo) belo
 
 ## Linux
 
-Linux builds drive the portable C++ core plus the Vulkan backend (same path
-the Windows build uses); all physics tests, the headless CLI, and the Python
-verification harness run unchanged. The interactive desktop app awaits
-Phase 2 / Phase 4 GPU work.
+Linux builds the portable C++ core, all physics tests, the headless CLI and the
+Python verification harness by default. Add `-DSINGULARITY_BACKEND_VULKAN=ON` to
+build the Vulkan backend and the desktop app (`./build/app/singularity`).
 
 ### Prerequisites (Linux)
 
@@ -75,7 +73,7 @@ sudo apt-get update
 sudo apt-get install -y build-essential cmake ninja-build g++-14 python3-venv
 ```
 
-For the Vulkan backend (when it lands — Phase 4):
+For the Vulkan backend:
 
 ```sh
 sudo apt-get install -y vulkan-sdk libvulkan-dev vulkan-validationlayers
@@ -86,7 +84,7 @@ sudo apt-get install -y vulkan-sdk libvulkan-dev vulkan-validationlayers
 ### Configure and build (Linux)
 
 ```sh
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release   # add -DSINGULARITY_BACKEND_VULKAN=ON for the app
 cmake --build build
 ./build/cli/singularity_cli --help
 ```
@@ -145,7 +143,7 @@ From a "Developer PowerShell for VS 2022" prompt:
 ```powershell
 cmake -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
-.\build\Release\singularity.exe
+.\build\app\Release\singularity.exe
 ```
 
 Or with Ninja (faster):
@@ -153,7 +151,7 @@ Or with Ninja (faster):
 ```powershell
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-.\build\singularity.exe
+.\build\app\singularity.exe
 ```
 
 The Vulkan backend is enabled automatically on Windows (`SINGULARITY_BACKEND_VULKAN=ON` by default when `WIN32`).
@@ -180,7 +178,7 @@ Requires an NVIDIA GPU with a recent driver and the CUDA Toolkit 12.x+. Windows-
 ```powershell
 cmake -B build -G Ninja -DSINGULARITY_BACKEND_CUDA=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-.\build\singularity_cuda_cli.exe --scene scenes/kerr_4k.json --out out.png
+.\build\cuda_cli\singularity_cuda_cli.exe --scene scenes/kerr_a094.scene --output out.png --res 3840x2160
 ```
 
 The CUDA backend does **not** drive the interactive desktop app — it is a separate headless binary for offline high-sample-count rendering. See `docs/ARCHITECTURE.md` §7.
@@ -207,7 +205,7 @@ Build types: standard CMake `Debug`, `Release`, `RelWithDebInfo`, `MinSizeRel`.
 
 ## Web docs site & WASM demo
 
-Built from the `web/` subdirectory. Requires Node.js 20+ and Emscripten.
+The wasm demo is built from the `web/` subdirectory and needs Emscripten.
 
 ```sh
 # One-time Emscripten setup (if you don't already have emsdk):
@@ -219,11 +217,8 @@ source ./emsdk_env.sh
 emcmake cmake -B build-wasm -DSINGULARITY_BUILD_WEB=ON
 cmake --build build-wasm
 
-# Build and run the docs site:
-cd web
-npm install
-npm run dev
-# opens http://localhost:3000
+# The docs site is Jekyll (docs/), built by .github/workflows/pages.yml.
+# web/ holds the wasm entry point and the page shell; it has no package.json.
 ```
 
 ---
@@ -232,14 +227,14 @@ npm run dev
 
 Release workflow is driven by GitHub Actions (`.github/workflows/release.yml`) on tag push. Local release builds:
 
-### macOS signed `.dmg`
+### macOS `.dmg`
 
-Requires Apple Developer Program membership ($99/yr) and a Developer ID Application certificate installed in Keychain.
+The `.app` inside is ad-hoc signed. A notarized build also needs Apple Developer Program membership ($99/yr) and a Developer ID Application certificate in Keychain.
 
 ```sh
 cmake -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build-release --target singularity_dmg
-# Output: build-release/Singularity-x.y.z.dmg (signed + notarized)
+cd build-release && cpack -G DragNDrop -C Release
+# Output: build-release/Singularity-x.y.z.dmg (ad-hoc signed; notarization needs the Apple Developer Program)
 ```
 
 ### Windows `.msi`
@@ -248,8 +243,8 @@ Requires WiX Toolset.
 
 ```powershell
 cmake -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build-release --target singularity_msi
-# Output: build-release\Singularity-x.y.z.msi (unsigned by default; see docs/PRD.md §10 for signing)
+cd build-release; cpack -G WIX -C Release
+# Output: build-release\Singularity-x.y.z-win64.msi (unsigned by default; see docs/PRD.md §10 for signing)
 ```
 
 ---

@@ -7,11 +7,9 @@ Vendored and submoduled dependencies. Populated by `git submodule update --init 
 | [`SDL/`](./SDL/) | submodule | <https://github.com/libsdl-org/SDL.git> | `release-3.2.x` | Zlib |
 | [`imgui/`](./imgui/) | submodule | <https://github.com/ocornut/imgui.git> (with `docking` branch) | `v1.91+` | MIT |
 | [`Vulkan-Hpp/`](./Vulkan-Hpp/) | submodule | <https://github.com/KhronosGroup/Vulkan-Hpp.git> | matches Vulkan SDK 1.3.x | Apache-2.0 |
-| [`vma/`](./vma/) | submodule | <https://github.com/GPUOpen-LibrariesAndSAMples/VulkanMemoryAllocator.git> | `v3.x` | MIT |
 | [`metal-cpp/`](./metal-cpp/) | direct download | <https://developer.apple.com/metal/cpp/> | `metal3.1` | Apache-2.0 |
 | [`catch2/`](./catch2/) | single-header | <https://github.com/catchorg/Catch2/releases> — `catch_amalgamated.hpp` + `.cpp` | `v3.x` | BSL-1.0 |
 | [`stb/`](./stb/) | single-header | <https://github.com/nothings/stb> — `stb_image.h`, `stb_image_write.h` | HEAD | MIT / public domain |
-| [`json/`](./json/) | submodule | <https://github.com/nlohmann/json.git> | `v3.11+` | MIT |
 
 ## Bootstrap from scratch
 

@@ -1,22 +1,54 @@
 # Singularity
 
 [![ci](https://github.com/mal0ware/Singularity/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mal0ware/Singularity/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/mal0ware/Singularity/branch/main/graph/badge.svg)](https://codecov.io/gh/mal0ware/Singularity)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**[Try the live demo in your browser](https://mal0ware.github.io/Singularity/)**. The WebGPU build runs on the project site, so there is nothing to install.
+A real-time black hole renderer. Every pixel follows a ray of light backwards through curved spacetime until it falls in, hits the accretion disc, or escapes.
 
-Singularity is a real-time, physically accurate black-hole renderer. For each pixel of each frame it integrates a null geodesic backwards through curved spacetime: a photon launched from the camera is traced through the Schwarzschild or Kerr metric until it falls through the event horizon, intersects the accretion disc, or escapes to the celestial sphere. The compute kernel solves the full geodesic equation, with no precomputed lensing tables or screen-space approximations.
+**[Open the live demo](https://mal0ware.github.io/Singularity/)**. It runs in your browser with WebGPU. Drag to orbit, change the spin, and turn on "Label what I'm seeing" to get on-screen labels and short Learn cards.
 
-Four GPU backends share a single C++ physics core: Metal on macOS, Vulkan on Windows and Linux, WebGPU in the browser, CUDA for offline supersampled stills.
+![Kerr black hole with spin a/M = 0.94, rendered offline by the CUDA backend at 4K with 256 samples per pixel (Halton(2,3) subpixel jitter), downsampled to 1024 wide. The photon ring is lopsided from frame dragging. The approaching side is Doppler-bright and the receding side is redshifted.](docs/images/phase8_cuda.png)
 
-![Kerr black hole at a/M = 0.94 rendered offline by the CUDA backend at 4K, 256 samples per pixel via Halton(2,3) subpixel jitter, downsampled to 1024-wide. Asymmetric photon ring from frame dragging; Doppler-bright on the approaching side; gravitationally redshifted on the receding side.](docs/images/phase8_cuda.png)
+## What is in it
+
+- Spinning (Kerr) and non-spinning (Schwarzschild) black holes, with an accretion disc, Doppler beaming and gravitational redshift.
+- Four GPU backends: Metal, Vulkan, CUDA and WebGPU. Metal, Vulkan and CUDA compile the same C++ geodesic headers in `shared_shader/`. The WebGPU kernel is a hand port to WGSL.
+- An adaptive step in the web demo. In a headless Chrome test on an RTX 3080 it took the demo from 59 to 166 FPS at 960x540.
+
+## How I know the physics is right
+
+The integrator is tested on the CPU against known results ([full table](#physics-gate-measured-2026-12-16)).
+
+| Check | Theory | Measured |
+|---|---|---|
+| Shadow edge, no spin | 5.196152 M | 5.196154 M |
+| Shadow edges, spin 0.9 | 2.84442 and 6.83232 M | 2.84442 and 6.83233 M |
+| Light deflection at 100 M | 0.041178 rad | 0.041243 rad |
+
+## Run it
+
+```bash
+git clone --recurse-submodules https://github.com/mal0ware/Singularity.git
+cd Singularity
+
+# macOS needs Xcode. Windows needs the LunarG Vulkan SDK.
+# On Linux add -DSINGULARITY_BACKEND_VULKAN=ON (libvulkan-dev + dxc, or the
+# vendored headers); without it only the tests and the CLI build.
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+
+open build/app/singularity.app               # macOS
+.\build\app\Release\singularity.exe          # Windows
+./build/app/singularity                      # Linux, with the Vulkan flag above
+```
+
+Build details for every platform are in [`BUILDING.md`](BUILDING.md). Installers for macOS and Windows are on the [releases page](https://github.com/mal0ware/Singularity/releases). The v1.0.0 installers are from April 2026. They do not have the later fixes, including the Kerr polar-axis fix, so build from source for the current renderer. Per-platform setup notes are in [`docs/NEXT_STEPS_MAC.md`](docs/NEXT_STEPS_MAC.md) and [`docs/NEXT_STEPS_WINDOWS.md`](docs/NEXT_STEPS_WINDOWS.md).
 
 ## Status
 
-- v1.0.0 shipped in April 2026 with the Metal, Vulkan, and WebGPU real-time backends, the CUDA offline path, the live web demo, and the docs site.
-- v1.1 (video export and related milestones) is in progress. The CUDA command-line renderer can already encode an MP4 through ffmpeg.
-- The Vulkan backend is compile-validated in CI and has been runtime-smoked on Windows (RTX 3080, offscreen single-frame `--capture` renders, Schwarzschild and Kerr). Interactive validation and the Metal-equivalence perceptual-hash check are still pending.
+- v1.0.0 shipped in April 2026 with the Metal, Vulkan and WebGPU real-time backends, the CUDA offline path, the live web demo and the docs site.
+- v1.1 (video export and related work) is in progress. The CUDA command-line renderer can already encode an MP4 through ffmpeg.
+- The Vulkan backend is built in CI. I smoke-tested it on Windows with an RTX 3080 (offscreen single-frame `--capture` renders, Schwarzschild and Kerr). Interactive validation and a Metal-versus-Vulkan image comparison are still open.
 
 ## Features
 
@@ -35,32 +67,10 @@ Four GPU backends share a single C++ physics core: Metal on macOS, Vulkan on Win
 |---|---|---|---|
 | Metal | Live | macOS (Apple Silicon) | Native compute and cinematic pipeline; ad-hoc signed `.app`. |
 | Vulkan | Smoke-tested | Windows, Linux | Vulkan-Hpp; CI-built `.msi` artefact via CPack/WiX. |
-| WebGPU | Live | Browser (Chrome 113+, Safari 17.4+, Edge 113+) | Emscripten + Dawn (`emdawnwebgpu` port); ~80 KB wasm + WGSL bundle. |
-| CUDA | Live | NVIDIA GPUs (sm_80+) | Offline-only; 4K Kerr at 256 SPP renders in about 2:42 on Ampere. |
+| WebGPU | Live | Browser (Chrome 113+, Edge 113+, Safari 26+) | Emscripten + Dawn (`emdawnwebgpu` port); ~80 KB wasm + WGSL bundle. The wasm is the host code. The integrator that runs is the WGSL kernel. |
+| CUDA | Live | NVIDIA GPUs (sm_80+) | Offline-only; 4K Kerr at 256 SPP renders in about 2:42 on an RTX 3080. |
 
 The WebGPU backend is embedded as a live demo on the [project site](https://mal0ware.github.io/Singularity/).
-
-## Quick start
-
-```bash
-git clone --recurse-submodules https://github.com/mal0ware/Singularity.git
-cd Singularity
-
-# CMake selects Metal on macOS and Vulkan on Windows.
-#   macOS   -> Metal   (requires Xcode for the metal shader compiler)
-#   Windows -> Vulkan  (requires the LunarG SDK for dxc)
-#   Linux   -> add -DSINGULARITY_BACKEND_VULKAN=ON (libvulkan-dev + dxc, or the
-#              vendored headers); without it only the tests and the CLI build
-cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release
-
-# Run.
-open build/app/singularity.app               # macOS
-.\build\app\Release\singularity.exe          # Windows
-./build/app/singularity                      # Linux, with the Vulkan flag above
-```
-
-Full build instructions for every platform are in [`BUILDING.md`](BUILDING.md). Pre-built installers ship on the [Releases](https://github.com/mal0ware/Singularity/releases) page. Per-platform setup notes (Xcode + `codesign` + notarization on macOS; LunarG SDK + WiX + the SmartScreen workaround on Windows) live in [`docs/NEXT_STEPS_MAC.md`](docs/NEXT_STEPS_MAC.md) and [`docs/NEXT_STEPS_WINDOWS.md`](docs/NEXT_STEPS_WINDOWS.md).
 
 ## Technology stack
 
@@ -77,7 +87,11 @@ Full build instructions for every platform are in [`BUILDING.md`](BUILDING.md). 
 | Web bundling | Emscripten + `--use-port=emdawnwebgpu` | Dawn standards-track WebGPU surface; preloads WGSL via `--preload-file`. |
 | Docs site | Jekyll on GitHub Pages | Hand-rolled layout, KaTeX from CDN. |
 
-The main design decision is that the physics lives in `shared_shader/` as a set of header-only C++ files: Schwarzschild and Kerr metric tensors, Christoffel symbols, the Hamiltonian formulation in canonical momenta, the integrators, the Novikov-Thorne disc model, and the Doppler and redshift factors. These headers compile unchanged into MSL, HLSL, and CUDA C++. WGSL has no preprocessor, so the WGSL kernels are hand-translated from the same algorithms (the cheatsheet is in [`docs/PHASE7_WEBGPU.md`](docs/PHASE7_WEBGPU.md)). Every backend works from the same physics, so a bug fix in one place fixes it everywhere, and an equivalence test compares the CPU reference render with the GPU render by perceptual hash. Today that covers CPU against Metal, and CUDA against a stored Vulkan image; a strict Metal against Vulkan check is on the roadmap.
+The physics lives in `shared_shader/` as header-only C++: the Schwarzschild and Kerr metric math, Christoffel symbols, the Hamiltonian formulation in canonical momenta, the integrators, disc intersection and the uniform layout. These headers compile unchanged into MSL, HLSL and CUDA C++. WGSL has no preprocessor, so the WebGPU kernel is a hand translation of the same algorithms (the cheatsheet is in [`docs/PHASE7_WEBGPU.md`](docs/PHASE7_WEBGPU.md)) and does not include the headers.
+
+The disc temperature, Doppler and redshift code is not shared. Each of the four kernels (`render/*/shaders/geodesic_kernel.*`) defines its own copy, so a fix to one needs the same fix in the others. The host-side disc model in `core/include/physics/disc.hpp` is separate again.
+
+An equivalence test compares the CPU reference render with the Metal render by perceptual hash, and CUDA against a stored Vulkan image. The hash limits are loose (38 of 64 bits for Schwarzschild, 40 for Kerr, 20 for CUDA against Vulkan). They catch a wrong metric or a blank image. The shadow centroid, left-right symmetry and Doppler-direction checks are the ones that constrain the result. CUDA against Vulkan needs a CUDA machine and does not run in CI. A strict Metal against Vulkan check is on the roadmap.
 
 ## Physics
 
@@ -87,11 +101,11 @@ The renderer integrates the geodesic equation in two regimes.
 
 **Kerr (`a > 0`)** is the rotating black hole solution. It is integrated in the Hamiltonian formulation, in the canonical momenta `(p_r, p_θ)` with `E` and `L_z` conserved, rather than with raw Christoffels. This formulation is numerically better-conditioned at high spin and avoids singularities in the Boyer-Lindquist `Δ → 0` limit.
 
-The accretion disc uses the Novikov-Thorne thin-disc temperature profile `T(r) ∝ r^(-3/4)`, mapped to spectral radiance via Wien's displacement and a Tanner-Helland blackbody-to-sRGB color table. Disc emission is multiplied by `g⁴` (Doppler beaming) and `√((1 - r_s/r_obs) / (1 - r_s/r_emit))` (gravitational redshift) when those toggles are on.
+The accretion disc uses the Novikov-Thorne thin-disc temperature profile `T(r) ∝ r^(-3/4)`, converted to color with a Tanner-Helland blackbody-to-sRGB function. Disc emission is multiplied by `g⁴` (Doppler beaming) and `√((1 - r_s/r_obs) / (1 - r_s/r_emit))` (gravitational redshift) when those toggles are on.
 
 The verification harness in `verification/` enforces the physics:
 
-- Schwarzschild Christoffel symbols are re-derived in SymPy from scratch and asserted equal to the hand-coded constants.
+- Schwarzschild Christoffel symbols are derived in SymPy. The test compares the C++ code against a typed copy of those expressions in the Python file, so it would not notice an edit to the header that is also made in that copy.
 - Photon sphere closure at `r = 1.5 r_s` is checked to 0.5% over one orbital period, and to 1% over three periods.
 - Weak-field deflection matches Einstein's `4GM/(bc²)` to 1% at b = 1000 M and 2000 M, and falls off as 1/b (log-log slope within 5%) between b = 100 M and 800 M.
 - Kerr ISCO radii (prograde and retrograde) match closed-form expressions to 0.1% for `a/M ∈ {0, 0.5, 0.94, 0.998}`.
@@ -145,19 +159,11 @@ A headless `singularity_cli` ships alongside the GUI app and runs everywhere, in
 
 Scene presets live in text files (`--scene docs/examples/kerr_near_extremal.conf`).
 
-## Hardware support
+## Performance
 
-| Hardware | Expected performance |
-|---|---|
-| Apple M1 / M2 | 30 FPS @ 1280×720 Schwarzschild, 15 FPS Kerr |
-| Apple M2 Pro / M3 / M4 | 60 FPS @ 1280×720 Schwarzschild, 30 FPS Kerr |
-| Apple M3 Pro+ / M4 Pro+ | 60 FPS @ 1920×1080 Schwarzschild, 45 FPS Kerr |
-| GTX 1060 / RTX 2060 | 45 FPS @ 1280×720, either metric |
-| RTX 3070 / 4060+ | 60 FPS @ 1920×1080, either metric |
-| RTX 3090 / 4080+ | 120 FPS @ 1920×1080, headroom for 4K |
-| Integrated / pre-2018 | Functional at 640×360 |
+I have measured two things. The web demo's adaptive step took it from 59 to 166 FPS at 960x540 in headless Chrome on an RTX 3080. The CUDA backend renders a 4K Kerr `a/M = 0.94` still at 256 samples per pixel in about 2:42 on the same RTX 3080.
 
-The CUDA offline path scales to 4K and 8K. A 4K Kerr `a/M = 0.94` still renders in about 2:42 on an RTX 3090 at 256 SPP. 8K runs in roughly six minutes.
+The frame-rate goals for Apple chips and other GPUs in [`docs/PRD.md`](docs/PRD.md) (N1 to N3) are targets. I have not measured them, and the matching boxes in [`docs/TODO.md`](docs/TODO.md) are unticked.
 
 ## Roadmap
 
@@ -219,9 +225,9 @@ Historical 2D and CPU output, kept here as design milestones and as a sanity che
 
 *CPU Kerr at `a/M = 0.9` via the Hamiltonian integrator. Asymmetric photon ring; Doppler-bright approaching side; gravitationally redshifted receding side.*
 
-![Kerr black hole at a/M = 0.9 rendered by the WebGPU demo in headless Chromium (SwiftShader Vulkan). Same Hamiltonian integrator as the desktop backends, same cinematic HDR -> bloom -> ACES pipeline.](docs/images/phase7_webgpu.png)
+![Kerr black hole at a/M = 0.9 rendered by the WebGPU demo in headless Chromium (SwiftShader Vulkan). The integrator is the WGSL port of the desktop one, and the HDR, bloom and ACES pipeline matches the desktop backends.](docs/images/phase7_webgpu.png)
 
-*WebGPU demo in headless Chromium (SwiftShader Vulkan). Same Hamiltonian integrator and HDR/bloom/ACES pipeline as the desktop backends, compiled to wasm.*
+*WebGPU demo in headless Chromium (SwiftShader Vulkan). The integrator that runs is the WGSL kernel, a hand port of the desktop one. The wasm is the host code.*
 
 ## Citation
 
@@ -233,8 +239,8 @@ Historical 2D and CPU output, kept here as design milestones and as a sanity che
   version = {1.0.0},
   url     = {https://github.com/mal0ware/Singularity},
   note    = {Cross-platform Schwarzschild and Kerr geodesic ray-tracer with
-             Metal, Vulkan, WebGPU, and CUDA backends sharing one C++ physics
-             core}
+             Metal, Vulkan, WebGPU, and CUDA backends using shared C++ geodesic
+             headers}
 }
 ```
 

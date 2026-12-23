@@ -9,17 +9,17 @@ description: Project overview, technology stack, physics validation, license, an
 
 Singularity is a real-time, physically accurate black-hole renderer. It integrates the null geodesic equation in Schwarzschild and Kerr spacetimes per pixel per frame on the GPU, then composites the resulting photon traces (disc samples, lensed background, event-horizon shadow) into a cinematic HDR pipeline: bloom, ACES tone-mapping, sRGB output.
 
-The defining engineering choice is that the entire physics layer lives in `shared_shader/` as a set of header-only C++ files that compile unchanged into Metal Shading Language (MSL is C++14-based), HLSL targeting SPIR-V for Vulkan, CUDA C++, and host-side C++ for the verification harness. WGSL has no preprocessor and is the one exception; the WGSL kernels are hand-translated against the same algorithms with the cheatsheet in [`PHASE7_WEBGPU.md`](https://github.com/mal0ware/Singularity/blob/main/docs/PHASE7_WEBGPU.md). Every backend therefore consumes the same source-of-truth physics. CI's backend-equivalence test enforces that rendered output agrees within perceptual-hash tolerance across backends.
+The geodesic math lives in `shared_shader/` as header-only C++ that compiles unchanged into Metal Shading Language (MSL is C++14-based), HLSL targeting SPIR-V for Vulkan, CUDA C++, and host-side C++ for the verification harness. WGSL has no preprocessor, so the WebGPU kernel is a hand translation of the same algorithms, with the cheatsheet in [`PHASE7_WEBGPU.md`](https://github.com/mal0ware/Singularity/blob/main/docs/PHASE7_WEBGPU.md). The disc temperature, Doppler and redshift code is defined separately in each of the four kernels. The backend-equivalence test compares renders by perceptual hash, but its limits are loose (38 and 40 of 64 bits for CPU against Metal), so the centroid, symmetry and Doppler-direction checks do most of the work. CUDA against Vulkan is not run in CI.
 
 ## Backends
 
 **Metal (live).** Native macOS Apple Silicon backend. Full cinematic pipeline: HDR target, bloom extract and blur, ACES tone-mapping, sRGB. Procedural disc bands, orbital camera, ImGui panel, GPU-measured frame timings, screenshot export, settings persistence. Ad-hoc signed `.app` bundle.
 
-**Vulkan (code-complete).** Windows and Linux. Built on Vulkan-Hpp: instance, physical-device scoring, device, swapchain, five pipelines (geodesic compute, three bloom passes, blit), HDR + bloom ping-pong, per-frame descriptors, timestamp queries. CI builds the `.msi` artefact via CPack/WiX on every push. Runtime GPU verification on real Windows hardware is the last open Phase 5 box.
+**Vulkan (smoke-tested).** Windows and Linux. Built on Vulkan-Hpp: instance, physical-device scoring, device, swapchain, five pipelines (geodesic compute, three bloom passes, blit), HDR + bloom ping-pong, per-frame descriptors, timestamp queries. CI builds the `.msi` artefact via CPack/WiX on every push. I smoke-tested it on an RTX 3080 with offscreen single-frame renders. Interactive validation is still open.
 
-**WebGPU (live).** Browser backend via Emscripten's `--use-port=emdawnwebgpu` (the Dawn standards-track port). WGSL ports of the geodesic, bloom, and blit kernels. Auto-orbits on load; drag to orbit, scroll to zoom. The settings panel is a DOM overlay rather than in-canvas ImGui, with widget changes dispatched to the wasm module via `Module.ccall`. CI runs a headless Chromium + SwiftShader smoke test on every push.
+**WebGPU (live).** Browser backend via Emscripten's `--use-port=emdawnwebgpu` (the Dawn standards-track port). The geodesic, bloom, and blit kernels are WGSL ports; the wasm module is the host code and the WGSL kernel runs the integrator. Auto-orbits on load; drag to orbit, scroll to zoom. The settings panel is a DOM overlay rather than in-canvas ImGui, with widget changes dispatched to the wasm module via `Module.ccall`. CI runs a headless Chromium + SwiftShader smoke test on every push.
 
-**CUDA (live).** NVIDIA Ampere or later, compute capability 8.0+. Offline-only: per-pixel-per-thread ray-trace with up to 1024 samples per pixel via Halton(2,3) sequences, with per-sample tone-mapping for filmic averaging. A 4K Kerr `a/M = 0.94` still renders in about 2:42 on an RTX 3090 at 256 SPP. 8K runs in roughly six minutes. Multi-frame mode emits a 2π camera-orbit sequence ready for ffmpeg.
+**CUDA (live).** NVIDIA Ampere or later, compute capability 8.0+. Offline-only: per-pixel-per-thread ray-trace with up to 1024 samples per pixel via Halton(2,3) sequences, with per-sample tone-mapping for filmic averaging. A 4K Kerr `a/M = 0.94` still renders in about 2:42 on an RTX 3080 at 256 SPP. Multi-frame mode emits a 2π camera-orbit sequence ready for ffmpeg.
 
 ## Technology stack
 
@@ -33,9 +33,9 @@ Dear ImGui drives the desktop settings panel via the Metal, Vulkan, and SDL3 pla
 
 `stb_image_write` produces PNG output for the CLI rendering modes and the screenshot export path.
 
-Catch2 v3 covers the C++ unit tests (around 70 cases, 3,800 assertions). The Python verification harness uses pytest, NumPy, SciPy, SymPy, Pillow, and ImageHash for closed-form analytic GR cross-checks plus golden-image regression.
+Catch2 v3 covers the C++ unit tests (88 cases). The Python verification harness uses pytest, NumPy, SciPy, SymPy, Pillow, and ImageHash for closed-form analytic GR cross-checks plus golden-image regression.
 
-GitHub Actions runs the matrix CI: lint (clang-format, clang-tidy, ruff, black), ASan + UBSan, gcov coverage to Codecov, build-test on macOS-14, windows-2022, and ubuntu-latest with all four backend variants, build-app producing `.app`, `.exe`, and `.msi` installer artefacts, and build-web compiling the wasm bundle and running a headless Chromium smoke test.
+GitHub Actions runs the matrix CI: lint (clang-format, clang-tidy, ruff, black), ASan + UBSan, gcov coverage to Codecov, build-test on macOS-15, windows-2022, and ubuntu-latest with all four backend variants, build-app producing `.app`, `.exe`, and `.msi` installer artefacts, and build-web compiling the wasm bundle and running a headless Chromium smoke test.
 
 The web target uses Emscripten with `--use-port=emdawnwebgpu`. The geodesic, bloom, and blit kernels ship as WGSL preloaded via `--preload-file`. Bundle size is around 52 KB wasm plus 28 KB WGSL.
 
@@ -45,7 +45,7 @@ WiX (CPack-driven) packages the Windows `.msi` installer. Jekyll on GitHub Pages
 
 The verification harness in `verification/` enforces correctness against closed-form general relativity:
 
-- The Schwarzschild Christoffel symbols are re-derived in SymPy from scratch and asserted equal to the hand-coded constants.
+- The Schwarzschild Christoffel symbols are derived in SymPy. The test compares the C++ code against a typed copy of those expressions in the Python file.
 - Photon-sphere closure at $r = 1.5\,r_s$ is checked to 0.5 % over 40 impact parameters.
 - Weak-field deflection matches Eddington's $4GM/(bc^2)$ to 1 % over 12 impact parameters.
 - Kerr ISCO radii (prograde and retrograde) match closed-form expressions to 0.1 % for $a/M \in \{0,\,0.5,\,0.94,\,0.998\}$.

@@ -12,8 +12,9 @@ We therefore compare:
 
 1. **Perceptual hash (pHash)** — a low-frequency DCT-based fingerprint.
    Bits are thresholded against the DCT median, so bloom and tone-mapping
-   differences don't flip them. Tolerance is 18 out of 64 bits; the hashes
-   usually agree on ~52–60 bits when both renderers are healthy.
+   differences don't flip them. The tolerance is loose (38 out of 64 bits
+   for Schwarzschild, 40 for Kerr; see the constants below), so it only catches
+   gross failures. The other checks do most of the work.
 
 2. **Shadow centroid** — mean position of pixels darker than a threshold.
    Must lie within a few pixels of the image centre on both renders.

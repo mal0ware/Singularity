@@ -2,14 +2,14 @@
 layout: default
 title: Singularity
 permalink: /
-description: Real-time, physically accurate black-hole renderer with Metal, Vulkan, WebGPU, and CUDA backends sharing one C++ physics core.
+description: Real-time, physically accurate black-hole renderer with Metal, Vulkan, WebGPU, and CUDA backends using shared C++ geodesic headers.
 ---
 
 # Singularity
 
 A real-time, physically accurate black-hole renderer. Each pixel of each frame integrates a null geodesic backwards through curved spacetime: a photon launched from the camera, traced through the Schwarzschild or Kerr metric, until it falls through the event horizon, intersects the accretion disc, or escapes to the celestial sphere. The full geodesic equation runs in the compute kernel. No precomputed lensing tables, no screen-space approximations.
 
-Four GPU backends share a single C++ physics core: Metal on macOS, Vulkan on Windows and Linux, WebGPU in the browser, CUDA for offline supersampled stills.
+Four GPU backends: Metal on macOS, Vulkan on Windows and Linux, WebGPU in the browser, CUDA for offline supersampled stills. Metal, Vulkan and CUDA compile the same C++ geodesic headers. The WebGPU kernel is a hand port to WGSL.
 
 ![Kerr black hole at a/M = 0.94 rendered offline by the CUDA backend at 4K, 256 samples per pixel via Halton(2,3) subpixel jitter, downsampled for the docs hero. Asymmetric photon ring from frame dragging; Doppler-bright on the approaching side; gravitationally redshifted on the receding side.]({{ '/images/phase8_cuda.png' | relative_url }})
 
@@ -19,9 +19,9 @@ Four GPU backends share a single C++ physics core: Metal on macOS, Vulkan on Win
   <iframe src="{{ '/demo/singularity_web.html' | relative_url }}" loading="lazy" width="100%" height="640" title="Singularity WebGPU demo"></iframe>
 </div>
 
-The demo runs the same Hamiltonian Kerr integrator as the desktop backends, compiled to WebAssembly via Emscripten and dispatched against the browser's WebGPU device. Drag the canvas to orbit; scroll to zoom; use the panel on the right to switch metric, change spin, and tune disc and cinematics parameters live.
+The wasm module is the host code. The integrator that runs is a WGSL port of the desktop Hamiltonian Kerr integrator, dispatched on the browser's WebGPU device. Drag the canvas to orbit; scroll to zoom; use the panel on the right to switch metric, change spin, and tune disc and cinematics parameters live.
 
-Requires a WebGPU-capable browser: Chrome or Edge 113+, Safari 17.4+, or Firefox Nightly with `dom.webgpu.enabled`.
+Requires a WebGPU-capable browser: Chrome or Edge 113+, Safari 26+, or Firefox Nightly with `dom.webgpu.enabled`.
 
 ## Documentation
 
