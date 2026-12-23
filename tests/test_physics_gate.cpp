@@ -257,7 +257,12 @@ TEST_CASE("gate: Schwarzschild b_c = 3 sqrt(3) M within 1 % (bisection)", "[gate
         const double rel = std::fabs(br.b_c - bc_theory) / bc_theory;
         std::printf("[gate] h_base=%.2f  b_c = %.6f M  (theory %.6f, rel err %.2e, %d bisections);"
                     "  closest escaping periapsis %.4f M (theory 3)\n",
-                    h_base, br.b_c, bc_theory, rel, br.iterations, br.r_min_escape);
+                    h_base,
+                    br.b_c,
+                    bc_theory,
+                    rel,
+                    br.iterations,
+                    br.r_min_escape);
         CHECK(rel < 0.01);
         // The ray that just escapes winds around the photon sphere.
         CHECK(std::fabs(br.r_min_escape - 3.0f) < 0.01f);
@@ -310,7 +315,10 @@ TEST_CASE("gate: photon-sphere instability grows as cosh(phi)", "[gate][schwarzs
         const double rel = std::fabs(phi_hit - phi_theory) / phi_theory;
         std::printf("[gate] photon sphere eps=%+.0e: |dr| hits 1%% at phi = %.4f rad "
                     "(theory acosh(100) = %.4f, rel %.2e)\n",
-                    sign * eps, phi_hit, phi_theory, rel);
+                    sign * eps,
+                    phi_hit,
+                    phi_theory,
+                    rel);
         CHECK(rel < 0.02);
     }
 }
@@ -360,7 +368,13 @@ TEST_CASE("gate: weak-field deflection matches 4M/b", "[gate][schwarzschild]") {
         const double rel1 = std::fabs(alpha - lead) / lead;
         std::printf("[gate] b = %6.2f M: deflection %.6e rad; 4M/b = %.6e (rel %.2e); "
                     "4M/b + 15piM^2/4b^2 = %.6e (rel %.2e); %d steps\n",
-                    b, alpha, lead, rel1, second, rel2, steps);
+                    b,
+                    alpha,
+                    lead,
+                    rel1,
+                    second,
+                    rel2,
+                    steps);
         // Against the second-order series: 1 %. The third-order term is at
         // most 0.4 % of the total for b >= 50 M.
         CHECK(rel2 < 0.01);
@@ -377,7 +391,7 @@ TEST_CASE("gate: weak-field deflection matches 4M/b", "[gate][schwarzschild]") {
 namespace {
 
 struct FanDrift {
-    float e = 0.0f, l = 0.0f, n = 0.0f;  // worst relative drift, r >= 3M
+    float e = 0.0f, l = 0.0f, n = 0.0f;      // worst relative drift, r >= 3M
     float plunge_l = 0.0f, plunge_n = 0.0f;  // worst down to r = 2.5M
     long long steps = 0;
     int captured = 0;
@@ -388,8 +402,12 @@ struct FanDrift {
 // 0.5 .. 3 b_c, orbital planes tilted by (k * 7 mod 17) / 16 of max_tilt.
 // Rays whose tilt is above split_tilt go into `steep`, the rest into
 // `shallow`.
-void run_fan(int n_rays, float max_tilt_deg, float split_tilt_deg, float h_base,
-             FanDrift& shallow, FanDrift& steep) {
+void run_fan(int n_rays,
+             float max_tilt_deg,
+             float split_tilt_deg,
+             float h_base,
+             FanDrift& shallow,
+             FanDrift& steep) {
     const float bc = float(3.0 * std::sqrt(3.0));
     const float r0 = 500.0f * kM;
     for (int k = 0; k < n_rays; ++k) {
@@ -432,7 +450,15 @@ void print_fan(const char* label, const FanDrift& d) {
     std::printf("[gate] %s: %d rays (%d captured), %lld RK4 steps; r >= 3M max rel drift "
                 "E %.2e, L^2 %.2e, |g(u,u)|/E^2 %.2e (with plunge to 2.5M: L^2 %.2e, "
                 "|g(u,u)|/E^2 %.2e, not gated)\n",
-                label, d.rays, d.captured, d.steps, d.e, d.l, d.n, d.plunge_l, d.plunge_n);
+                label,
+                d.rays,
+                d.captured,
+                d.steps,
+                d.e,
+                d.l,
+                d.n,
+                d.plunge_l,
+                d.plunge_n);
 }
 
 }  // namespace
@@ -519,7 +545,12 @@ TEST_CASE("gate: timelike constraint holds over 10^6 steps of a precessing orbit
     }
     std::printf("[gate] 1e6-step timelike orbit: r in [%.3f, %.3f] M (set 10..20); max rel drift "
                 "E %.2e, L %.2e, |g(u,u)+1| %.2e; %.1f orbits\n",
-                r_lo, r_hi, max_e, max_l, max_n, double(s.phi) / (2.0 * kPiD));
+                r_lo,
+                r_hi,
+                max_e,
+                max_l,
+                max_n,
+                double(s.phi) / (2.0 * kPiD));
     CHECK(max_e < 1e-4f);
     CHECK(max_l < 1e-4f);
     CHECK(max_n < 1e-4f);
@@ -552,17 +583,26 @@ TEST_CASE("gate: Kerr equatorial critical b and photon-orbit radii", "[gate][ker
         const double relr = std::fabs(retro.b_c - br_theory) / br_theory;
         std::printf("[gate] Kerr a=%.2f prograde:   b_c %.5f (Bardeen %.5f, rel %.2e); "
                     "periapsis %.4f M (r_ph %.4f)\n",
-                    a, pro.b_c, bp_theory, relp, pro.r_min_escape, rp_theory);
+                    a,
+                    pro.b_c,
+                    bp_theory,
+                    relp,
+                    pro.r_min_escape,
+                    rp_theory);
         std::printf("[gate] Kerr a=%.2f retrograde: |b_c| %.5f (Bardeen %.5f, rel %.2e); "
                     "periapsis %.4f M (r_ph %.4f)\n",
-                    a, retro.b_c, br_theory, relr, retro.r_min_escape, rr_theory);
+                    a,
+                    retro.b_c,
+                    br_theory,
+                    relr,
+                    retro.r_min_escape,
+                    rr_theory);
         CHECK(relp < 0.01);
         CHECK(relr < 0.01);
         CHECK(std::fabs(pro.r_min_escape - rp_theory) < 0.01f * rp_theory);
         CHECK(std::fabs(retro.r_min_escape - rr_theory) < 0.01f * rr_theory);
     }
 }
-
 
 // ===========================================================================
 // 6. Golden rays for the hand-ported WGSL kernel
@@ -587,7 +627,8 @@ struct GoldenRay {
     float L_z;           // kerr only, E = 1, Q = 0
     float h_base;
     int steps;
-    float init[8];  // schwarzschild: t r theta phi ut ur utheta uphi; kerr: t r theta phi p_r p_theta 0 0
+    float init[8];  // schwarzschild: t r theta phi ut ur utheta uphi; kerr: t r theta phi p_r
+                    // p_theta 0 0
     float out[8];
 };
 
@@ -643,7 +684,8 @@ std::vector<GoldenRay> golden_inputs() {
         const float th = 0.5f * kPi;
         const float rest = kerr_ham_two_H(r0, th, 0.0f, 0.0f, c);
         const float Delta = r0 * r0 - 2.0f * kM * r0 + in.a * in.a;
-        const float v[8] = {0.0f, r0, th, 0.0f, -std::sqrt(-rest * r0 * r0 / Delta), 0.0f, 0.0f, 0.0f};
+        const float v[8] = {
+            0.0f, r0, th, 0.0f, -std::sqrt(-rest * r0 * r0 / Delta), 0.0f, 0.0f, 0.0f};
         for (int i = 0; i < 8; ++i)
             g.init[i] = v[i];
         rays.push_back(g);
@@ -653,7 +695,8 @@ std::vector<GoldenRay> golden_inputs() {
 
 void run_golden(GoldenRay& g) {
     if (g.kernel == "schwarzschild") {
-        State s{g.init[0], g.init[1], g.init[2], g.init[3], g.init[4], g.init[5], g.init[6], g.init[7]};
+        State s{
+            g.init[0], g.init[1], g.init[2], g.init[3], g.init[4], g.init[5], g.init[6], g.init[7]};
         for (int i = 0; i < g.steps; ++i)
             s = rk4_step(s, adaptive_h(g.h_base, s.r, kM), kRs);
         const float v[8] = {s.t, s.r, s.theta, s.phi, s.ut, s.ur, s.utheta, s.uphi};
@@ -749,5 +792,6 @@ TEST_CASE("gate: C++ kernel still matches the WGSL parity goldens", "[gate][pari
         }
     }
     std::printf("[gate] WGSL parity goldens: %zu rays, worst C++ deviation from file %.2e\n",
-                rays.size(), worst);
+                rays.size(),
+                worst);
 }
