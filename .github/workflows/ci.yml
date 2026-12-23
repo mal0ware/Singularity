@@ -110,7 +110,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
+          - os: macos-15
             backend: metal
             cmake_flag: -DSINGULARITY_BACKEND_METAL=ON
           # Windows Vulkan leg. CI runners don't have a GPU driver; the
@@ -131,7 +131,9 @@ jobs:
           # SINGULARITY_BUILD_APP is explicitly OFF so the pytest
           # backend-equivalence tests skip cleanly (no binary => fixture
           # skips) rather than trying to execute a GPU-less headless run.
-          - os: ubuntu-latest
+          # LunarG publishes apt lists per Ubuntu release and has none for 26.04,
+          # which ubuntu-latest now is. This leg stays on 24.04.
+          - os: ubuntu-24.04
             backend: vulkan
             cmake_flag: "-DSINGULARITY_BACKEND_VULKAN=ON -DSINGULARITY_BUILD_APP=OFF"
     runs-on: ${{ matrix.os }}
@@ -146,7 +148,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install build tools (Linux)
-        if: matrix.os == 'ubuntu-latest'
+        if: startsWith(matrix.os, 'ubuntu')
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build g++-14
@@ -171,7 +173,7 @@ jobs:
           Add-Content -Path $env:GITHUB_PATH -Value "C:\VulkanSDK\$ver\Bin"
 
       - name: Install Vulkan SDK (Linux)
-        if: matrix.os == 'ubuntu-latest' && matrix.backend == 'vulkan'
+        if: startsWith(matrix.os, 'ubuntu') && matrix.backend == 'vulkan'
         run: |
           # Pick the LunarG repo codename that matches the actual runner image
           # (ubuntu-latest currently resolves to Noble). The jammy list pulled in
@@ -367,7 +369,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, windows-2022]
+        os: [macos-15, windows-2022]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -392,14 +394,14 @@ jobs:
           cmake --build build --config Release --parallel
 
       - name: Verify metallib (macOS)
-        if: matrix.os == 'macos-14'
+        if: matrix.os == 'macos-15'
         run: |
           test -f build/app/singularity.app/Contents/Resources/default.metallib \
             || (echo "ERROR: default.metallib missing from bundle"; exit 1)
           codesign -dv build/app/singularity.app
 
       - name: Upload .app (macOS)
-        if: matrix.os == 'macos-14'
+        if: matrix.os == 'macos-15'
         uses: actions/upload-artifact@v4
         with:
           name: Singularity-macos
