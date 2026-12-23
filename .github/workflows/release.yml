@@ -29,7 +29,7 @@ permissions:
 jobs:
   build-macos:
     name: build macOS (.app + .dmg)
-    runs-on: macos-14
+    runs-on: macos-15
     outputs:
       dmg_path: ${{ steps.pack.outputs.dmg }}
     steps:
