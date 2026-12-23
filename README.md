@@ -131,7 +131,7 @@ ctest -C Release -L physics-gate --output-on-failure
 | Kerr photon-orbit radius, a = 0.9 | 1.5579 / 3.9103 M | 1.5583 / 3.9158 M | 1% |
 | Conservation, 2000-ray fan at base 0.05, planes tilted 0-80°, r ≥ 3 M | 0 | E 4.2e-6, L² 1.9e-5, g(u,u)/E² 3.4e-5 | 1e-4 |
 | Same fan at the production step, tilt ≤ 60° | 0 | E 2.4e-6, L² 1.1e-5, g(u,u)/E² 2.5e-5 | 1e-4 |
-| Timelike orbit r = 10-20 M, 10⁶ steps at h = 0.1 M | 0 | E 3.1e-5, L 8.0e-5, g(u,u)+1 5.7e-5 on the first run; E 7.2e-5, L 9.1e-5, g(u,u)+1 1.4e-4 on Linux CI | 1e-4 for E and L, 2e-4 for g(u,u)+1 |
+| Timelike orbit r = 10-20 M, 10⁶ steps at h = 0.1 M | 0 | E 3.1e-5, L 8.0e-5, g(u,u)+1 5.7e-5 on the first run; E 7.2e-5, L 9.1e-5, g(u,u)+1 1.4e-4 on Linux CI; E 3.9e-5, L 1.2e-4, g(u,u)+1 9.8e-5 on macOS arm64 CI | 1e-4 for E, 2e-4 for L and g(u,u)+1 |
 
 The test found no bug in the integrator. The shadow edge, the photon sphere and its instability rate, the Kerr photon orbits and the weak-field bending all agree with theory, most of them far inside 1%. It did turn up three limits worth knowing:
 

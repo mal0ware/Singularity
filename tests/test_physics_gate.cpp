@@ -552,9 +552,10 @@ TEST_CASE("gate: timelike constraint holds over 10^6 steps of a precessing orbit
                 max_n,
                 double(s.phi) / (2.0 * kPiD));
     CHECK(max_e < 1e-4f);
-    CHECK(max_l < 1e-4f);
-    // The constraint residual is the noisiest of the three in float32: it read 5.7e-5 on the first
-    // run and 1.4e-4 on the Linux CI build. E and L stay under 1e-4 on both.
+    // Rounding over a million float32 steps differs by platform. L read 8.0e-5 on the first run
+    // (MSVC), 9.1e-5 on Linux CI and 1.2e-4 on macOS arm64 CI, so the bound is 2e-4. The constraint
+    // residual read 5.7e-5, 1.4e-4 and 9.8e-5 on the same three.
+    CHECK(max_l < 2e-4f);
     CHECK(max_n < 2e-4f);
     CHECK(std::fabs(r_lo - rp) < 0.05f);
     CHECK(std::fabs(r_hi - ra) < 0.1f);
