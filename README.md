@@ -1,7 +1,18 @@
-# Singularity
+<div align="center">
 
-[![ci](https://github.com/mal0ware/Singularity/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mal0ware/Singularity/actions/workflows/ci.yml)
-[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
+  <img src="assets/hero-light.svg" alt="Singularity, a real-time black hole renderer in C++20 with Metal, Vulkan, WebGPU and CUDA backends. On the right, light rays computed for this figure bend past a Schwarzschild black hole. Rays that pass inside 5.196 M of the centre are captured and the rest are bent and escape." width="100%">
+</picture>
+
+[![CI](https://github.com/mal0ware/Singularity/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mal0ware/Singularity/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-d4540a)](LICENSE)
+[![C++20](https://img.shields.io/badge/C%2B%2B-20-2f5fd0)](CMakeLists.txt)
+[![Live demo](https://img.shields.io/badge/demo-WebGPU-d4540a)](https://mal0ware.github.io/Singularity/)
+
+[Demo](https://mal0ware.github.io/Singularity/) &nbsp;·&nbsp; [Renders](#renders) &nbsp;·&nbsp; [How a pixel is drawn](#how-a-pixel-is-drawn) &nbsp;·&nbsp; [Physics](#how-i-know-the-physics-is-right) &nbsp;·&nbsp; [Backends](#backends) &nbsp;·&nbsp; [Run it](#run-it) &nbsp;·&nbsp; [Docs](#documentation)
+
+</div>
 
 A real-time black hole renderer. Every pixel follows a ray of light backwards through curved spacetime until it falls in, hits the accretion disc, or escapes.
 
@@ -9,11 +20,40 @@ A real-time black hole renderer. Every pixel follows a ray of light backwards th
 
 ![Kerr black hole with spin a/M = 0.94, rendered offline by the CUDA backend at 4K with 256 samples per pixel (Halton(2,3) subpixel jitter), downsampled to 1024 wide. The photon ring is lopsided from frame dragging. The approaching side is Doppler-bright and the receding side is redshifted.](docs/images/phase8_cuda.png)
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/meters-dark.svg">
+  <img src="assets/meters-light.svg" alt="Singularity at a glance: four backends, 11 physics checks that run on the CPU in about half a second, a shadow edge of 5.196154 M against a theory of 5.196152 M, a web demo that went from 59 to 166 frames a second at 960 by 540 on an RTX 3080, and a 4K Kerr still at 256 samples per pixel in about 2:42 on the same card." width="100%">
+</picture>
+
+
 ## What is in it
 
 - Spinning (Kerr) and non-spinning (Schwarzschild) black holes, with an accretion disc, Doppler beaming and gravitational redshift.
 - Four GPU backends: Metal, Vulkan, CUDA and WebGPU. Metal, Vulkan and CUDA compile the same C++ geodesic headers in `shared_shader/`. The WebGPU kernel is a hand port to WGSL.
 - An adaptive step in the web demo. In a headless Chrome test on an RTX 3080 it took the demo from 59 to 166 FPS at 960x540.
+
+## Renders
+
+These are outputs of the renderer, not mockups. The image at the top is the CUDA backend at 4K, downsampled to 1024 wide.
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/cpu_render_schwarzschild_1024.png" alt="CPU ray-traced Schwarzschild black hole with a Novikov-Thorne accretion disc. 1024x1024, 2x supersampling, rendered in under 6 seconds on a 32-thread CPU via singularity_cli --mode cpu-render." width="100%"><br><sub>CPU, Schwarzschild with disc. 1024 by 1024 at 2x supersampling, about 6 s on 32 threads. The bright halo above the shadow is the back of the disc, lensed up and over the top.</sub></td>
+<td width="50%" valign="top"><img src="docs/images/cpu_render_kerr_a09_1024.png" alt="CPU ray-traced Kerr black hole at a/M = 0.9. 1024x1024 rendered in under 5 seconds via the canonical-momenta (Hamiltonian) Kerr integrator in shared_shader/kerr_hamilton.h." width="100%"><br><sub>CPU, Kerr at a/M = 0.9 through the Hamiltonian integrator. The photon ring is lopsided, the approaching side is Doppler-bright and the receding side is redshifted.</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/phase7_webgpu.png" alt="Kerr black hole at a/M = 0.9 rendered by the WebGPU demo in headless Chromium (SwiftShader Vulkan). The integrator is the WGSL port of the desktop one, and the HDR, bloom and ACES pipeline matches the desktop backends." width="100%"><br><sub>The WebGPU demo in headless Chromium on SwiftShader. The integrator that runs is the WGSL kernel, a hand port of the desktop one. The wasm is the host code.</sub></td>
+<td width="50%" valign="top"><sub>The renders come from three code paths: the CPU reference, the CUDA backend and the WGSL kernel. See <a href="#backends">Backends</a> for what they share. Ray fans and the first 2D plots are under <a href="#earlier-renders">Earlier renders</a>.</sub></td>
+</tr>
+</table>
+
+## How a pixel is drawn
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/pixel-dark.svg">
+  <img src="assets/pixel-light.svg" alt="For each pixel the camera sends a ray, and the integrator steps it through the Schwarzschild or Kerr metric. It ends in one of three ways: it falls through the event horizon and the pixel is black, it hits the accretion disc and takes the disc colour with Doppler beaming and gravitational redshift, or it escapes to the celestial sphere and takes the background. The colour goes through a half-float HDR target, bloom, ACES tone mapping and sRGB output." width="100%">
+</picture>
+
 
 ## How I know the physics is right
 
@@ -24,6 +64,13 @@ The integrator is tested on the CPU against known results ([full table](#physics
 | Shadow edge, no spin | 5.196152 M | 5.196154 M |
 | Shadow edges, spin 0.9 | 2.84442 and 6.83232 M | 2.84442 and 6.83233 M |
 | Light deflection at 100 M | 0.041178 rad | 0.041243 rad |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/physics-dark.svg">
+  <img src="assets/physics-light.svg" alt="A log-scale dot plot of how far the float32 integrator is from known results in the physics gate. Shadow edge without spin 2.3e-7 relative. Light deflection at 50, 100 and 200 M between 9.4e-4 and 4.9e-3. Kerr shadow edges at spin 0.5 and 0.9 agree to the printed digits. Kerr photon orbits within 1.4e-3. Energy, angular momentum and null drift over 2000 rays between 4.2e-6 and 3.4e-5. Every dot is inside its tolerance." width="100%">
+</picture>
+
+One thing this does not cover: the web demo runs a WGSL port, and the gate cannot see it. The [full table](#physics-gate-measured-2026-12-16) has the tolerances and the limits it found.
 
 ## Run it
 
@@ -62,6 +109,11 @@ Build details for every platform are in [`BUILDING.md`](BUILDING.md). Installers
 - Physics verification against SymPy-derived Christoffel symbols and closed-form photon-sphere and ISCO values, plus conservation of energy and angular momentum under integration.
 
 ## Backends
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/backends-dark.svg">
+  <img src="assets/backends-light.svg" alt="The header-only C++ physics core in shared_shader holds the geodesic math, the Hamiltonian Kerr integrator, disc intersection and the uniform layout. The Metal, Vulkan and CUDA kernels compile it into MSL, HLSL and CUDA C++. The WebGPU kernel is a hand port to WGSL and does not include the headers. Each of the four kernels defines its own disc temperature, Doppler and redshift code." width="100%">
+</picture>
 
 | Backend | Status | Platform | Notes |
 |---|---|---|---|
@@ -207,7 +259,7 @@ The [project site](https://mal0ware.github.io/Singularity/) renders the curated 
 
 ## Earlier renders
 
-Historical 2D and CPU output, kept here as design milestones and as a sanity check for the GPU pipelines.
+The first 2D output, kept as design milestones and as a sanity check for the GPU pipelines. The CPU and WebGPU renders from this stage are under [Renders](#renders).
 
 ![100 null geodesics bending past a Schwarzschild black hole in the equatorial plane. Geometrized units: M = 1, rs = 2, viewport 50 M across. Rays inside b_crit ≈ 2.6 rs are captured; the rest loop around the photon sphere and escape.](docs/images/phase1_2d_toy.png)
 
@@ -216,18 +268,6 @@ Historical 2D and CPU output, kept here as design milestones and as a sanity che
 ![Equatorial null geodesics past a near-extremal Kerr black hole at a/M = 0.9. Frame dragging is visible in the asymmetry between prograde (warm colours) and retrograde (cool) rays; the event horizon is smaller than the Schwarzschild case (r+ = 1.44 M vs 2 M). Rendered via singularity_cli --mode kerr-2d-toy.](docs/images/kerr_2d_toy_a09.png)
 
 *Kerr equatorial ray fan at `a/M = 0.9`. Warm rays travel prograde with the spin; cool rays travel retrograde against it. The asymmetry in their bending is frame-dragging.*
-
-![CPU ray-traced Schwarzschild black hole with a Novikov-Thorne accretion disc. 1024×1024, 2× supersampling, rendered in under 6 seconds on a 32-thread CPU via singularity_cli --mode cpu-render.](docs/images/cpu_render_schwarzschild_1024.png)
-
-*CPU ray-traced Schwarzschild with disc; 1024² at 2× supersampling, ~6 s on 32 threads. The bright halo above the shadow is the back of the disc, lensed up and over the top by the Schwarzschild geometry.*
-
-![CPU ray-traced Kerr black hole at a/M = 0.9. 1024×1024 rendered in under 5 seconds via the canonical-momenta (Hamiltonian) Kerr integrator in shared_shader/kerr_hamilton.h.](docs/images/cpu_render_kerr_a09_1024.png)
-
-*CPU Kerr at `a/M = 0.9` via the Hamiltonian integrator. Asymmetric photon ring; Doppler-bright approaching side; gravitationally redshifted receding side.*
-
-![Kerr black hole at a/M = 0.9 rendered by the WebGPU demo in headless Chromium (SwiftShader Vulkan). The integrator is the WGSL port of the desktop one, and the HDR, bloom and ACES pipeline matches the desktop backends.](docs/images/phase7_webgpu.png)
-
-*WebGPU demo in headless Chromium (SwiftShader Vulkan). The integrator that runs is the WGSL kernel, a hand port of the desktop one. The wasm is the host code.*
 
 ## Citation
 
