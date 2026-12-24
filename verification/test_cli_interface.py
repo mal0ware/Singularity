@@ -225,3 +225,30 @@ def test_command_line_overrides_scene_file(singularity_cli: Path, tmp_path: Path
     assert abs(data["mass"] - 1.0) < 1e-4
     assert abs(data["spin"] - 0.2) < 1e-4
     assert abs(data["spin_over_mass"] - 0.2) < 1e-4
+
+
+@pytest.mark.smoke
+@pytest.mark.parametrize(
+    ("flag", "value"),
+    [
+        ("--spin", "abc"),
+        ("--spin", "0.9x"),
+        ("--mass", "nan"),
+        ("--camera-fov", "wide"),
+        ("--n-rays", "1e3"),
+        ("--resolution", "64x64px"),
+    ],
+)
+def test_malformed_number_is_refused(
+    singularity_cli: Path, tmp_path: Path, flag: str, value: str
+) -> None:
+    out = tmp_path / "out.json"
+    result = subprocess.run(
+        [str(singularity_cli), "--mode", "kerr-geometry", flag, value, "--output", str(out)],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert result.returncode == 2
+    assert "expects a number" in result.stderr
+    assert not out.exists()
