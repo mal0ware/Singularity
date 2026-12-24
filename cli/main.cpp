@@ -113,6 +113,29 @@ void print_help() {
 // impact parameter b_crit = (3√3 / 2) r_s captured. This is the sanity check
 // that every later phase is built on top of.
 
+// Numbers on the command line are read strictly: "abc" used to become 0 and
+// "0.9x" 0.9, so a typo produced a result for a different black hole.
+[[noreturn]] void bad_number(const char* flag, const char* text) {
+    std::fprintf(stderr, "singularity_cli: %s expects a number, got '%s'\n", flag, text);
+    std::exit(2);
+}
+
+float number_arg(const char* flag, const char* text) {
+    char* end = nullptr;
+    const float value = std::strtof(text, &end);
+    if (end == text || *end != '\0' || !std::isfinite(value))
+        bad_number(flag, text);
+    return value;
+}
+
+int integer_arg(const char* flag, const char* text) {
+    char* end = nullptr;
+    const long value = std::strtol(text, &end, 10);
+    if (end == text || *end != '\0' || value < -2147483647L || value > 2147483647L)
+        bad_number(flag, text);
+    return int(value);
+}
+
 struct Image {
     int width;
     int height;
@@ -1655,38 +1678,38 @@ int main(int argc, char** argv) {
         } else if (a == "--dump-trails" && i + 1 < argc) {
             dump_trails_path = argv[++i];
         } else if (a == "--spin" && i + 1 < argc) {
-            spin = std::strtof(argv[++i], nullptr);
+            spin = number_arg("--spin", argv[++i]);
         } else if (a == "--mass" && i + 1 < argc) {
-            mass = std::strtof(argv[++i], nullptr);
+            mass = number_arg("--mass", argv[++i]);
         } else if (a == "--b-range" && i + 2 < argc) {
-            toy_cfg.b_min = std::strtof(argv[++i], nullptr);
-            toy_cfg.b_max = std::strtof(argv[++i], nullptr);
+            toy_cfg.b_min = number_arg("--b-range", argv[++i]);
+            toy_cfg.b_max = number_arg("--b-range", argv[++i]);
             if (toy_cfg.b_min >= toy_cfg.b_max) {
                 std::fprintf(stderr, "singularity_cli: --b-range MIN MAX requires MIN < MAX\n");
                 return 2;
             }
         } else if (a == "--n-rays" && i + 1 < argc) {
-            toy_cfg.n_rays = int(std::strtol(argv[++i], nullptr, 10));
+            toy_cfg.n_rays = integer_arg("--n-rays", argv[++i]);
             if (toy_cfg.n_rays < 2) {
                 std::fprintf(stderr, "singularity_cli: --n-rays must be >= 2\n");
                 return 2;
             }
         } else if (a == "--max-steps" && i + 1 < argc) {
-            toy_cfg.max_steps = int(std::strtol(argv[++i], nullptr, 10));
+            toy_cfg.max_steps = integer_arg("--max-steps", argv[++i]);
             if (toy_cfg.max_steps < 100) {
                 std::fprintf(stderr, "singularity_cli: --max-steps must be >= 100\n");
                 return 2;
             }
         } else if (a == "--r-init" && i + 1 < argc) {
-            photon_r_init = std::strtof(argv[++i], nullptr);
+            photon_r_init = number_arg("--r-init", argv[++i]);
         } else if (a == "--orbits" && i + 1 < argc) {
-            photon_orbits = std::strtof(argv[++i], nullptr);
+            photon_orbits = number_arg("--orbits", argv[++i]);
         } else if (a == "--h-step" && i + 1 < argc) {
-            photon_h_step = std::strtof(argv[++i], nullptr);
+            photon_h_step = number_arg("--h-step", argv[++i]);
         } else if (a == "--r-inner" && i + 1 < argc) {
-            disc_r_inner = std::strtof(argv[++i], nullptr);
+            disc_r_inner = number_arg("--r-inner", argv[++i]);
         } else if (a == "--r-outer" && i + 1 < argc) {
-            disc_r_outer = std::strtof(argv[++i], nullptr);
+            disc_r_outer = number_arg("--r-outer", argv[++i]);
         } else if (a == "--resolution" && i + 1 < argc) {
             // WxH; parse both.
             const char* arg = argv[++i];
@@ -1695,22 +1718,23 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr, "singularity_cli: --resolution expects WxH, got %s\n", arg);
                 return 2;
             }
-            cpu_render_w = int(std::strtol(arg, nullptr, 10));
-            cpu_render_h = int(std::strtol(x + 1, nullptr, 10));
+            const std::string width(arg, x);
+            cpu_render_w = integer_arg("--resolution", width.c_str());
+            cpu_render_h = integer_arg("--resolution", x + 1);
             if (cpu_render_w < 4 || cpu_render_h < 4) {
                 std::fprintf(stderr, "singularity_cli: --resolution too small\n");
                 return 2;
             }
         } else if (a == "--camera-distance" && i + 1 < argc) {
-            cpu_camera_distance = std::strtof(argv[++i], nullptr);
+            cpu_camera_distance = number_arg("--camera-distance", argv[++i]);
         } else if (a == "--camera-elevation" && i + 1 < argc) {
-            cpu_camera_elevation = std::strtof(argv[++i], nullptr);
+            cpu_camera_elevation = number_arg("--camera-elevation", argv[++i]);
         } else if (a == "--camera-fov" && i + 1 < argc) {
-            cpu_camera_fov = std::strtof(argv[++i], nullptr);
+            cpu_camera_fov = number_arg("--camera-fov", argv[++i]);
         } else if (a == "--metric" && i + 1 < argc) {
             bench_metric = argv[++i];
         } else if (a == "--supersample" && i + 1 < argc) {
-            cpu_supersample = int(std::strtol(argv[++i], nullptr, 10));
+            cpu_supersample = integer_arg("--supersample", argv[++i]);
             if (cpu_supersample < 1 || cpu_supersample > 8) {
                 std::fprintf(stderr, "singularity_cli: --supersample must be 1..8\n");
                 return 2;
