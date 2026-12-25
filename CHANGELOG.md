@@ -5,6 +5,8 @@ Dates and entries come from the commit history.
 ## Unreleased
 
 - `singularity_cli` refuses a malformed or non-finite number. Before, `--spin abc` rendered a non-spinning hole and `--spin 0.9x` was read as 0.9.
+- The web demo shows its fallback message when WebGPU is present but no adapter is, where it showed a black canvas.
+- Docs: the validation table in `PHYSICS.md` names test files that exist, and the about page states the tested tolerances.
 
 ## 2026-12
 

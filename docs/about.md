@@ -46,10 +46,10 @@ WiX (CPack-driven) packages the Windows `.msi` installer. Jekyll on GitHub Pages
 The verification harness in `verification/` enforces correctness against closed-form general relativity:
 
 - The Schwarzschild Christoffel symbols are derived in SymPy. The test compares the C++ code against a typed copy of those expressions in the Python file.
-- Photon-sphere closure at $r = 1.5\,r_s$ is checked to 0.5 % over 40 impact parameters.
-- Weak-field deflection matches Eddington's $4GM/(bc^2)$ to 1 % over 12 impact parameters.
+- Photon-sphere closure at $r = 1.5\,r_s$ is checked to 0.5 % over one orbit.
+- Weak-field deflection matches Eddington's $4GM/(bc^2)$ to 1 % at $b = 1000M$ and $2000M$.
 - Kerr ISCO radii (prograde and retrograde) match closed-form expressions to 0.1 % for $a/M \in \{0,\,0.5,\,0.94,\,0.998\}$.
-- Energy $E$, axial angular momentum $L_z$, and Carter's constant $\mathcal{Q}$ are conserved to residual $< 10^{-6}$ over 10,000 integrator steps.
+- For a Schwarzschild photon, energy $E$, angular momentum $L$ and the null condition each drift by less than $3 \times 10^{-4}$ (relative) over 10,000 float32 RK4 steps.
 - A 50,000-step ISCO conservation test samples drift every 50 steps and asserts the running maximum stays under $5 \times 10^{-5}$. This catches a linear-in-N bleed that the shorter test would miss.
 
 Singularity is not a magnetohydrodynamic simulator. The accretion disc is a continuous emissive cloud, not individual particles carrying magnetic flux. For full GRMHD see Athena++ or IllinoisGRMHD.
@@ -58,7 +58,7 @@ Singularity is not a magnetohydrodynamic simulator. The accretion disc is a cont
 
 v1.0 (shipped): three real-time GPU backends, CUDA offline path, embedded WebGPU demo with interactive controls, public documentation site.
 
-v1.1 (in progress): 30-second 4K Kerr camera-orbit video via the CUDA sequential-frame mode, async `capture_frame` body-fill on web, video export from the desktop apps (AVFoundation on macOS, Media Foundation on Windows), strict Metal/Vulkan perceptual-hash equivalence, Apple Developer notarization for the macOS `.dmg`, Windows runtime smoke on real hardware.
+v1.1 (in progress): 30-second 4K Kerr camera-orbit video via the CUDA sequential-frame mode, async `capture_frame` body-fill on web, video export from the desktop apps (AVFoundation on macOS, Media Foundation on Windows), strict Metal/Vulkan perceptual-hash equivalence, Apple Developer notarization for the macOS `.dmg`, interactive validation of the Vulkan backend on Windows.
 
 v1.2+ backlog: Morris-Thorne wormhole as a third metric, Linux `.AppImage`, binary black hole far-field superposition, real Sgr A* mode (real ephemeris and mass), adaptive mesh refinement near caustics, educational tour mode.
 

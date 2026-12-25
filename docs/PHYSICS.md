@@ -339,18 +339,18 @@ Every physics module ships with a verification test. The matrix:
 
 | What | Analytical result | Test code | Tolerance |
 |---|---|---|---|
-| Schwarzschild Christoffels | SymPy symbolic derivation | `verification/christoffel_sympy.py` | exact (rational arithmetic) |
-| Photon sphere | `r = 1.5 r_s` | `verification/test_photon_sphere.py` | 0.5% |
+| Schwarzschild Christoffels | SymPy symbolic derivation | `verification/test_christoffel_sympy.py` | exact (symbolic) |
+| Photon sphere | `r = 1.5 r_s` | `verification/test_photon_sphere.py` | 0.5% over one orbit |
 | Weak-field deflection | `Δφ = 4GM/(bc²)` for `b ≫ r_s` | `verification/test_deflection.py` | 1% |
-| Energy conservation | `E` constant along geodesic | `verification/test_conserved.py` | 10⁻⁶ over 10K steps |
-| Kerr ISCO (a/M = 0, 0.5, 0.94, 0.998) | §7.2 closed form | `verification/test_isco.py` | 0.1% |
-| Kerr horizon radii | `M ± √(M² - a²)` | `verification/test_kerr_horizons.py` | 0.01% |
-| Gravitational redshift | §8.1 | `verification/test_redshift.py` | 0.5% |
-| Carter constant conservation (Kerr) | constant | `verification/test_carter.py` | 10⁻⁵ over 5K steps |
-| Golden image renders, per backend | Stored PNG, 256² each | `verification/test_golden_images.py` | perceptual-hash distance < 4 |
-| **Backend equivalence** | Metal output ≈ Vulkan output for fixed scene | `verification/test_backend_equivalence.py` | perceptual-hash distance < 4 |
+| Conservation of `E`, `L` and the null condition | constant along a geodesic | `tests/test_conserved.cpp` | 3×10⁻⁴ over 10K float32 steps (10⁻⁶ is a double-precision target) |
+| Kerr ISCO (a/M = 0, 0.5, 0.94, 0.998) | §7.2 closed form | `verification/test_kerr_geometry.py` | 3×10⁻⁴ relative |
+| Kerr horizon radii | `M ± √(M² - a²)` | `verification/test_kerr_geometry.py` | 3×10⁻⁴ relative |
+| Gravitational redshift | §8.1 | `tests/test_redshift.cpp` | 10⁻⁴ relative |
+| Carter constant conservation (Kerr) | constant | no drift test yet | none |
+| Golden image renders, Vulkan and CUDA | stored PNG | `verification/test_vulkan_goldens.py`, `verification/test_cuda_goldens.py` | perceptual-hash distance ≤ 4 |
+| Backend equivalence | CPU against Metal, CUDA against a stored Vulkan image | `verification/test_backend_equivalence.py` | perceptual-hash distance 38 (Schwarzschild), 40 (Kerr) and 20 (CUDA) of 64 bits |
 
-The CI matrix runs all of these on macOS and Windows runners. **No PR merges with a failing physics test.** Once a physics bug is in the codebase, the visual output may still look "plausible" and the bug becomes invisible — so the test gate is rigid by design.
+CI runs the C++ tests and `pytest verification/` on macOS, Windows and Linux runners. The CUDA tests need an NVIDIA GPU, so CI does not run them. A physics bug can still look plausible on screen, which is why these are tests and not eyeball checks.
 
 ## 12. Glossary
 
