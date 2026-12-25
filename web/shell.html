@@ -221,6 +221,7 @@
 
   <div id="fallback">
     <h2>WebGPU is not available in this browser.</h2>
+    <p>It may also be switched off, for example when hardware acceleration is disabled.</p>
     <p>
       Try a recent Chrome, Edge, or Safari 26+, or a Firefox Nightly
       with <code>dom.webgpu.enabled</code> set to <code>true</code>.
@@ -232,10 +233,17 @@
   </div>
 
   <script>
-    if (!navigator.gpu) {
+    function showFallback() {
       document.getElementById("fallback").classList.add("show");
       document.getElementById("stage").style.display = "none";
+    }
+    if (!navigator.gpu) {
+      showFallback();
     } else {
+      // navigator.gpu can exist while no adapter does (blocked GPU, hardware
+      // acceleration off). Without this check the canvas just stays black.
+      navigator.gpu.requestAdapter().then(
+        function (adapter) { if (!adapter) showFallback(); }, showFallback);
       window.Module = window.Module || {};
       Module.canvas = document.getElementById("canvas");
 
