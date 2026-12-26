@@ -26,8 +26,6 @@ A real-time black hole renderer. Every pixel follows a ray of light backwards th
 </picture>
 
 
-State of this repo (2026-12-24): 1.0.0 is released and `main` has moved on since. CI is green. The CUDA goldens and interactive GPU rendering are not covered by CI runners.
-
 ## What is in it
 
 - Spinning (Kerr) and non-spinning (Schwarzschild) black holes, with an accretion disc, Doppler beaming and gravitational redshift.

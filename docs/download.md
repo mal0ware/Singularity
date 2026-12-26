@@ -13,10 +13,8 @@ Releases are published on GitHub:
 
 | Platform | Artefact | Notes |
 |---|---|---|
-| macOS (Apple Silicon) | `Singularity-<ver>.dmg` | Ad-hoc signed; Developer ID notarization is gated on Apple Developer Program enrollment. |
+| macOS (Apple Silicon) | `Singularity-<ver>.dmg` | Ad-hoc signed; Developer ID notarization is gated on Apple Developer Program enrollment (planned summer 2026). |
 | Windows 10/11 (x64) | `Singularity-<ver>-win64.msi` | Unsigned — see the SmartScreen workaround below. |
-
-The v1.0.0 installers are from April 2026. They do not have the later fixes, including the Kerr polar-axis fix, so build from source for the current renderer.
 
 ## Windows: SmartScreen workaround
 
